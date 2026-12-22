@@ -20,6 +20,9 @@ func TestParseFromExternalParsingStateNamedArgument(t *testing.T) {
 	ps.SetRawArguments([]string{"-n", "bob"})
 	ap.ParseFrom(0, ps)
 
+	if !ap.ArgumentIsPresent("-n") || !ap.ArgumentIsPresent("--name") {
+		t.Fatal("explicit option is missing from the presence query")
+	}
 	if name != "bob" {
 		t.Fatalf("expected --name to be %q, got %q", "bob", name)
 	}
@@ -56,5 +59,28 @@ func TestParseFromExternalParsingStatePositionalArgument(t *testing.T) {
 	}
 	if _, exists := ps.ParsedArguments.PositionalArguments["count"]; !exists {
 		t.Fatalf("expected \"count\" to be recorded in the parsing state that was passed to ParseFrom")
+	}
+}
+
+func TestArgumentIsPresentAfterExternalSubparserDispatch(t *testing.T) {
+	root := NewParser("")
+	child := root.AddSubParser("inspect", "")
+	var verbose bool
+	if err := child.NewBoolArgument(&verbose, "v", "verbose", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	state := ParsingState{RawArguments: []string{"demo", "inspect", "-v"}}
+	root.ParseFrom(1, &state)
+	if !root.ArgumentIsPresent("-v") || !child.ArgumentIsPresent("--verbose") {
+		t.Fatal("explicit option is missing from the root or child presence query")
+	}
+	child.ParseFrom(1, &ParsingState{RawArguments: []string{"inspect"}})
+	if !root.ArgumentIsPresent("-v") || child.ArgumentIsPresent("--verbose") {
+		t.Fatal("a separate child invocation changed the root's previous result")
+	}
+	state.RawArguments = []string{"demo", "inspect"}
+	root.ParseFrom(1, &state)
+	if root.ArgumentIsPresent("-v") || child.ArgumentIsPresent("--verbose") {
+		t.Fatal("root or child kept the previous presence result")
 	}
 }
