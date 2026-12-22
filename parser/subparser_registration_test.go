@@ -156,3 +156,19 @@ func TestParseFromDispatchesToNestedSubParser(t *testing.T) {
 		t.Fatalf("unexpected exit code %d", exitErr.ExitCode())
 	}
 }
+
+func TestDuplicateSubparserKeepsExistingConfiguration(t *testing.T) {
+	root := NewParser("")
+	first := root.AddSubParser("inspect", "Inspect")
+	if duplicate := root.AddSubParser("inspect", "Another description"); duplicate != first {
+		t.Fatal("duplicate registration replaced the original parser")
+	}
+	var label string
+	if err := first.NewStringArgument(&label, "", "label", "", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	root.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "inspect", "--label", "blue"}})
+	if first.Banner != "Inspect" || label != "blue" {
+		t.Fatalf("original parser configuration was lost: %q, %q", first.Banner, label)
+	}
+}
