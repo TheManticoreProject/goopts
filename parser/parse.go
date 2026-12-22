@@ -150,8 +150,8 @@ func (ap *ArgumentsParser) populateMaps(parsingState *ParsingState) {
 //
 // Behavior:
 //   - Populates maps for quick lookup of arguments based on their short and long names.
-//   - Splits input arguments on "=" to allow for flags like "--key=value".
-//   - Detects the presence of help flags ("-h" or "--help") and displays usage information.
+//   - Supports attached values like "--key=value" and passes values intact to the argument.
+//   - Displays usage when "-h" or "--help" is encountered as a flag.
 //   - Separates positional arguments from named arguments based on the order of inputs.
 //   - Validates that all required positional and named arguments are provided and parses them.
 //   - Reports an error for any argument starting with "-" that matches no registered short or long name.
@@ -203,7 +203,6 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 			os.Exit(1)
 		}
 	} else {
-		// Prepare arguments and split on "=" for `--arg=value`
 		// The index comes from the caller and can point past the end of the raw arguments, in
 		// which case there is simply nothing left to parse
 		rawArguments := []string{}
@@ -211,40 +210,20 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 			rawArguments = parsingState.RawArguments[index:]
 		}
 
-		arguments := []string{}
-		for _, arg := range rawArguments {
-			if strings.Contains(arg, "=") && strings.HasPrefix(arg, "-") {
-				arguments = append(arguments, strings.SplitN(arg, "=", 2)...)
-			} else {
-				arguments = append(arguments, arg)
-			}
-		}
-
-		// Check if -h or --help are present
-		if slices.Contains(arguments, "-h") || slices.Contains(arguments, "--help") {
-			ap.UsageFrom(index, parsingState)
-			os.Exit(0)
-		}
-
 		// Reset all arguments to their default values
 		for _, arg := range ap.allArguments {
 			arg.ResetDefaultValue()
 		}
 
-		// Split between positional arguments and other arguments
-		potentialPositionalArguments := []string{}
-		otherArguments := []string{}
-		parsingPositionalArguments := true
-		for _, arg := range arguments {
+		// Positional arguments precede the first flag.
+		firstFlag := len(rawArguments)
+		for k, arg := range rawArguments {
 			if strings.HasPrefix(arg, "-") {
-				parsingPositionalArguments = false
-			}
-			if parsingPositionalArguments {
-				potentialPositionalArguments = append(potentialPositionalArguments, arg)
-			} else {
-				otherArguments = append(otherArguments, arg)
+				firstFlag = k
+				break
 			}
 		}
+		potentialPositionalArguments := rawArguments[:firstFlag]
 
 		// Parse the positional arguments first
 		missingPositionalArguments := []string{}
@@ -286,44 +265,58 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 			}
 		}
 
-		// Parse all other arguments
-		// Positions consumed as the value of a recognized flag are tracked so that
-		// values which look like flags (e.g. "--port -1") are not reported as unknown.
-		consumedAsValue := make(map[int]bool)
-		for k, otherarg := range otherArguments {
-			if strings.HasPrefix(otherarg, "--") {
-				// Long flag name
-				if _, exists := ap.longNameToArgument[otherarg]; exists {
-					arg := ap.longNameToArgument[otherarg]
-					remaining, err := arg.Consume(otherArguments[k:])
-					if err != nil {
-						parsingState.AddErrorMessage(fmt.Sprintf("Error parsing argument: %s", err))
-					} else {
-						parsingState.ParsedArguments.AddArgument(&arg)
-					}
-					for i := k + 1; i < len(otherArguments)-len(remaining); i++ {
-						consumedAsValue[i] = true
-					}
-				} else if !consumedAsValue[k] {
-					parsingState.AddErrorMessage(fmt.Sprintf("Unknown argument \"%s\".", otherarg))
-				}
-			} else if strings.HasPrefix(otherarg, "-") {
-				// Short flag name
-				if _, exists := ap.shortNameToArgument[otherarg]; exists {
-					arg := ap.shortNameToArgument[otherarg]
-					remaining, err := arg.Consume(otherArguments[k:])
-					if err != nil {
-						parsingState.AddErrorMessage(fmt.Sprintf("Error parsing argument: %s", err))
-					} else {
-						parsingState.ParsedArguments.AddArgument(&arg)
-					}
-					for i := k + 1; i < len(otherArguments)-len(remaining); i++ {
-						consumedAsValue[i] = true
-					}
-				} else if !consumedAsValue[k] {
-					parsingState.AddErrorMessage(fmt.Sprintf("Unknown argument \"%s\".", otherarg))
+		otherArguments := slices.Clone(rawArguments[firstFlag:])
+		for k := 0; k < len(otherArguments); k++ {
+			token := otherArguments[k]
+			if !strings.HasPrefix(token, "-") {
+				continue
+			}
+
+			name, value, attached := strings.Cut(token, "=")
+			if name == "-h" || name == "--help" {
+				ap.UsageFrom(index, parsingState)
+				os.Exit(0)
+			}
+
+			arg := ap.shortNameToArgument[name]
+			if strings.HasPrefix(name, "--") {
+				arg = ap.longNameToArgument[name]
+			}
+			if arg == nil {
+				parsingState.AddErrorMessage(fmt.Sprintf("Unknown argument \"%s\".", name))
+				continue
+			}
+
+			input := otherArguments[k:]
+			attachedWithTail := false
+			if attached {
+				// Built-ins consume at most the flag and one value. A custom
+				// consumer may need the tail, so give it an independent slice.
+				if isBuiltInArgument(arg) {
+					input = []string{name, value}
+				} else {
+					input = make([]string, len(input)+1)
+					input[0], input[1] = name, value
+					copy(input[2:], otherArguments[k+1:])
+					attachedWithTail = true
 				}
 			}
+			remaining, err := arg.Consume(input)
+			if err != nil {
+				parsingState.AddErrorMessage(fmt.Sprintf("Error parsing argument: %s", err))
+			} else {
+				parsingState.ParsedArguments.AddArgument(&arg)
+			}
+			consumed := len(input) - len(remaining)
+			if attached {
+				consumed--
+			}
+			if attachedWithTail {
+				// Keep any edits a custom consumer made to the raw tail.
+				otherArguments = input[2:]
+				k = -1
+			}
+			k += max(1, consumed) - 1
 		}
 
 		// Check if all required arguments have been parsed
@@ -391,6 +384,17 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 			fmt.Printf("[!] %s\n", errmsg)
 		}
 		os.Exit(1)
+	}
+}
+
+func isBuiltInArgument(arg arguments.Argument) bool {
+	switch arg.(type) {
+	case *arguments.BoolArgument, *arguments.StringArgument, *arguments.IntArgument,
+		*arguments.IntRangeArgument, *arguments.TcpPortArgument, *arguments.ListOfIntsArgument,
+		*arguments.ListOfStringsArgument, *arguments.MapOfHttpHeadersArgument:
+		return true
+	default:
+		return false
 	}
 }
 
