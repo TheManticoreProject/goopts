@@ -115,3 +115,16 @@ func TestProgramName(t *testing.T) {
 		t.Fatalf("expected the executable name %q, got %q", expected, got)
 	}
 }
+
+func TestNegativeSubparserParseIndex(t *testing.T) {
+	const name = "TestNegativeSubparserParseIndex"
+	if os.Getenv("GOOPTS_BOUNDS_SUBPROCESS") != "" {
+		ap := NewParser("")
+		ap.AddSubParser("inspect", "")
+		ap.ParseFrom(-1, &ParsingState{RawArguments: []string{"demo", "inspect"}})
+		return
+	}
+	if code := runBoundsSubprocess(t, name, "negative-subparser"); code != 1 {
+		t.Fatalf("got exit %d, want usage exit 1", code)
+	}
+}
