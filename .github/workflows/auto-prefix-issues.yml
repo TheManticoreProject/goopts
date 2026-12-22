@@ -108,24 +108,25 @@ jobs:
               const body = issue.body || '';
               const currentLabels = issue.labels.map(l => l.name);
 
-              // Skip if already prefixed
-              if (/^\[(bug|enhancement)\]/i.test(origTitle)) continue;
-
-              // Skip if already labeled with bug or enhancement
               if (currentLabels.includes('bug') || currentLabels.includes('enhancement')) continue;
 
-              const kind = classify(origTitle, body);
-              if (!kind) continue;
+              const existingPrefix = origTitle.match(/^\[(bug|enhancement)\]/i);
+              let kind;
+              if (existingPrefix) {
+                // A previous run may have updated the title before it added the label.
+                kind = existingPrefix[1].toLowerCase();
+              } else {
+                kind = classify(origTitle, body);
+                if (!kind) continue;
 
-              const prefix = kind === 'bug' ? '[bug]' : '[enhancement]';
-
-              // Update title
-              await github.rest.issues.update({
-                owner, repo,
-                issue_number: issue.number,
-                title: `${prefix} ${origTitle}`
-              });
-              console.log(`#${issue.number}: prefixed with ${prefix}`);
+                const prefix = kind === 'bug' ? '[bug]' : '[enhancement]';
+                await github.rest.issues.update({
+                  owner, repo,
+                  issue_number: issue.number,
+                  title: `${prefix} ${origTitle}`
+                });
+                console.log(`#${issue.number}: prefixed with ${prefix}`);
+              }
 
               // Add label
               await github.rest.issues.addLabels({
