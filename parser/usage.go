@@ -128,6 +128,14 @@ func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bann
 		}
 		usage += "\n\n"
 
+		if len(ap.PositionalArguments) != 0 {
+			usage += "  Positional arguments:\n"
+			for _, posarg := range ap.PositionalArguments {
+				usage += fmt.Sprintf("    <%s>  %s\n", posarg.GetName(), posarg.GetHelp())
+			}
+			usage += "\n"
+		}
+
 		// This is the detailled help for each group ============================================================
 		for _, groupname := range groupNames {
 			group := ap.Groups[groupname]

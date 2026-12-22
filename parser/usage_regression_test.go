@@ -71,3 +71,17 @@ func TestHelpBannerWithoutRunBanner(t *testing.T) {
 	ap.SetOptShowBannerOnHelp(true)
 	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "-h"}})
 }
+
+func TestUsageIncludesPositionalDescription(t *testing.T) {
+	const name = "TestUsageIncludesPositionalDescription"
+	if os.Getenv("GOOPTS_TEST_OUTPUT") != name {
+		expectOutput(t, name, "<target>  destination hostname")
+		return
+	}
+	ap := NewParser("")
+	var target string
+	if err := ap.NewStringPositionalArgument(&target, "target", "destination hostname"); err != nil {
+		t.Fatal(err)
+	}
+	ap.UsageFrom(1, &ParsingState{RawArguments: []string{"demo"}})
+}
