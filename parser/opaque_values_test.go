@@ -3,8 +3,11 @@ package parser
 import (
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/TheManticoreProject/goopts/arguments"
 )
 
 func TestStringOptionValuesAreOpaque(t *testing.T) {
@@ -64,5 +67,60 @@ func TestStringOptionValuesAreOpaque(t *testing.T) {
 				t.Fatalf("got password %q, domain %q, verbose %t; want %q, original, true", password, domain, verbose, tc.password)
 			}
 		})
+	}
+}
+
+type retainingArgument struct {
+	arguments.StringArgument
+	words []string
+}
+
+func (arg *retainingArgument) Consume(input []string) ([]string, error) {
+	arg.words = input[1:3]
+	return input[3:], nil
+}
+
+func TestAttachedValuePreservesEarlierConsumedSlice(t *testing.T) {
+	ap := NewParser("")
+	var ignored, label string
+	words := &retainingArgument{}
+	words.Init(&ignored, "", "--words", "", false, "")
+	if err := ap.Register(words); err != nil {
+		t.Fatal(err)
+	}
+	if err := ap.NewStringArgument(&label, "", "--label", "", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParsingState.SetRawArguments([]string{"demo", "--words", "one", "two", "--label=blue"})
+	ap.ParseFrom(1, &ap.ParsingState)
+	if !slices.Equal(words.words, []string{"one", "two"}) || label != "blue" {
+		t.Fatalf("got words %q and label %q", words.words, label)
+	}
+}
+
+type rewritingArgument struct {
+	arguments.StringArgument
+}
+
+func (arg *rewritingArgument) Consume(input []string) ([]string, error) {
+	input[2] = "--label"
+	return input[2:], nil
+}
+
+func TestAttachedValuePreservesConsumerEdits(t *testing.T) {
+	ap := NewParser("")
+	var ignored, label string
+	rewrite := &rewritingArgument{}
+	rewrite.Init(&ignored, "", "--rewrite", "", false, "")
+	if err := ap.Register(rewrite); err != nil {
+		t.Fatal(err)
+	}
+	if err := ap.NewStringArgument(&label, "", "--label", "", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParsingState.SetRawArguments([]string{"demo", "--rewrite=x", "--alias", "blue"})
+	ap.ParseFrom(1, &ap.ParsingState)
+	if label != "blue" {
+		t.Fatalf("got label %q, want blue", label)
 	}
 }

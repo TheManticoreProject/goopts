@@ -265,11 +265,8 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 			}
 		}
 
-		// Leave a spare slot so an attached value can be split in place while
-		// still passing the entire remaining argument slice to Consume.
-		otherArguments := make([]string, len(rawArguments)-firstFlag+1)
-		copy(otherArguments[1:], rawArguments[firstFlag:])
-		for k := 1; k < len(otherArguments); k++ {
+		otherArguments := slices.Clone(rawArguments[firstFlag:])
+		for k := 0; k < len(otherArguments); k++ {
 			token := otherArguments[k]
 			if !strings.HasPrefix(token, "-") {
 				continue
@@ -290,20 +287,36 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 				continue
 			}
 
-			start := k
+			input := otherArguments[k:]
+			attachedWithTail := false
 			if attached {
-				start--
-				otherArguments[start], otherArguments[k] = name, value
+				// Built-ins consume at most the flag and one value. A custom
+				// consumer may need the tail, so give it an independent slice.
+				if isBuiltInArgument(arg) {
+					input = []string{name, value}
+				} else {
+					input = make([]string, len(input)+1)
+					input[0], input[1] = name, value
+					copy(input[2:], otherArguments[k+1:])
+					attachedWithTail = true
+				}
 			}
-			remaining, err := arg.Consume(otherArguments[start:])
+			remaining, err := arg.Consume(input)
 			if err != nil {
 				parsingState.AddErrorMessage(fmt.Sprintf("Error parsing argument: %s", err))
 			} else {
 				parsingState.ParsedArguments.AddArgument(&arg)
 			}
-			// Resume at the first unconsumed raw token. The loop always advances
-			// past the current token, which includes any attached value.
-			k = max(k, len(otherArguments)-len(remaining)-1)
+			consumed := len(input) - len(remaining)
+			if attached {
+				consumed--
+			}
+			if attachedWithTail {
+				// Keep any edits a custom consumer made to the raw tail.
+				otherArguments = input[2:]
+				k = -1
+			}
+			k += max(1, consumed) - 1
 		}
 
 		// Check if all required arguments have been parsed
@@ -371,6 +384,17 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 			fmt.Printf("[!] %s\n", errmsg)
 		}
 		os.Exit(1)
+	}
+}
+
+func isBuiltInArgument(arg arguments.Argument) bool {
+	switch arg.(type) {
+	case *arguments.BoolArgument, *arguments.StringArgument, *arguments.IntArgument,
+		*arguments.IntRangeArgument, *arguments.TcpPortArgument, *arguments.ListOfIntsArgument,
+		*arguments.ListOfStringsArgument, *arguments.MapOfHttpHeadersArgument:
+		return true
+	default:
+		return false
 	}
 }
 
