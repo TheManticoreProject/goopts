@@ -15,7 +15,7 @@ To define an Integer argument using `goopts`, you can do the following:
 ```go
 var count int
 
-ap.NewIntegerArgument(&count, "-n", "--number", 0, false, "Number of items to process.")
+ap.NewIntArgument(&count, "-n", "--number", 0, false, "Number of items to process.")
 ```
 
 ## How to Use
@@ -46,7 +46,7 @@ func main() {
 	ap := parser.ArgumentsParser{Banner: "Example of Integer Argument using goopts"}
 
 	// Define the Integer argument
-	ap.NewIntegerArgument(&count, "-n", "--number", 0, false, "Number of items to process.")
+	ap.NewIntArgument(&count, "-n", "--number", 0, false, "Number of items to process.")
 
 	// Parse the arguments
 	ap.Parse()

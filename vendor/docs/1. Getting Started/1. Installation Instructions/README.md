@@ -65,7 +65,8 @@ import (
 )
 
 func main() {
-    fmt.Println("Successfully installed goopts!")
+    ap := parser.NewParser("Successfully installed goopts!")
+    fmt.Println(ap.Banner)
 }
 ```
 
