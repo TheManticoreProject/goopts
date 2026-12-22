@@ -93,15 +93,15 @@ func ListOfStrings(l []string) string {
 func StringToInt(value string) (int, error) {
 	if strings.HasPrefix(value, "0x") || strings.HasPrefix(value, "0X") {
 		// Hexadecimal
-		parsed, err := strconv.ParseInt(value[2:], 16, 64)
+		parsed, err := strconv.ParseInt(value[2:], 16, strconv.IntSize)
 		return int(parsed), err
 	} else if strings.HasPrefix(value, "0o") || strings.HasPrefix(value, "0O") {
 		// Octal
-		parsed, err := strconv.ParseInt(value[2:], 8, 64)
+		parsed, err := strconv.ParseInt(value[2:], 8, strconv.IntSize)
 		return int(parsed), err
 	} else if strings.HasPrefix(value, "0b") || strings.HasPrefix(value, "0B") {
 		// Binary
-		parsed, err := strconv.ParseInt(value[2:], 2, 64)
+		parsed, err := strconv.ParseInt(value[2:], 2, strconv.IntSize)
 		return int(parsed), err
 	} else {
 		// Decimal

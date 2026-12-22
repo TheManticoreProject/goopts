@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"strconv"
 	"testing"
 )
 
@@ -89,6 +90,18 @@ func TestStringToInt(t *testing.T) {
 			if result != test.expected {
 				t.Errorf("For input '%s', expected %d but got %d", test.input, test.expected, result)
 			}
+		}
+	}
+}
+
+func TestStringToIntNativeBoundsAcrossBases(t *testing.T) {
+	max := uint64(1)<<(strconv.IntSize-1) - 1
+	for base, prefix := range map[int]string{2: "0b", 8: "0o", 16: "0x"} {
+		if got, err := StringToInt(prefix + strconv.FormatUint(max, base)); err != nil || got != int(max) {
+			t.Fatalf("base %d maximum: got %d, %v", base, got, err)
+		}
+		if _, err := StringToInt(prefix + strconv.FormatUint(max+1, base)); err == nil {
+			t.Fatalf("base %d overflow accepted", base)
 		}
 	}
 }
