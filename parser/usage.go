@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/TheManticoreProject/goopts/argumentgroup"
 	"github.com/TheManticoreProject/goopts/arguments"
 )
 
@@ -94,15 +95,6 @@ func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bann
 			}
 			usage += " " + label
 		}
-		// Append default group arguments when a default group exists.
-		if group := ap.Groups[""]; group != nil {
-			for _, argument := range group.Arguments {
-				output := generateArgumentForUsageLine(argument)
-				if len(output) != 0 {
-					usage += " " + output
-				}
-			}
-		}
 		// Prepare to iterate over groups sorted alphabetically by their names
 		groupNames := make([]string, 0, len(ap.Groups))
 		for groupname := range ap.Groups {
@@ -112,18 +104,27 @@ func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bann
 
 		// Append arguments in groups
 		for _, groupname := range groupNames {
-			// This is the default group, we don't want to print it in this block
-			if groupname == "" {
+			group := ap.Groups[groupname]
+			if group == nil {
 				continue
 			}
-			group := ap.Groups[groupname]
-			for _, argument := range group.Arguments {
-				output := generateArgumentForUsageLine(argument)
-				if len(output) == 0 {
-					// This should not happen
-				} else {
-					usage += " " + output
+			if isMutuallyExclusiveGroup(group.Type) {
+				if len(group.Arguments) != 0 {
+					choices := make([]string, 0, len(group.Arguments))
+					for _, arg := range group.Arguments {
+						choices = append(choices, usageOption(arg))
+					}
+					alternatives := strings.Join(choices, " | ")
+					if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_REQUIRED_MUTUALLY_EXCLUSIVE {
+						usage += " (" + alternatives + ")"
+					} else {
+						usage += " [" + alternatives + "]"
+					}
 				}
+				continue
+			}
+			for _, argument := range group.Arguments {
+				usage += " " + generateArgumentForUsageLine(argument)
 			}
 		}
 		usage += "\n\n"

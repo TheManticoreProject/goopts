@@ -101,3 +101,33 @@ func TestUsageIncludesCustomOptionAliases(t *testing.T) {
 		t.Fatalf("required custom option: got %q", got)
 	}
 }
+
+func TestUsageReflectsMutuallyExclusiveGroups(t *testing.T) {
+	const name = "TestUsageReflectsMutuallyExclusiveGroups"
+	if os.Getenv("GOOPTS_TEST_OUTPUT") != name {
+		expectOutput(t, name, "Usage: demo (--a <string> | --b <string>) [--x | --y]")
+		return
+	}
+	ap := NewParser("")
+	choice, err := ap.NewRequiredMutuallyExclusiveArgumentGroup("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	optional, err := ap.NewNotRequiredMutuallyExclusiveArgumentGroup("Output")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a, b string
+	var x, y bool
+	for _, err := range []error{
+		choice.NewStringArgument(&a, "", "a", "", true, ""),
+		choice.NewStringArgument(&b, "", "b", "", true, ""),
+		optional.NewBoolArgument(&x, "", "x", false, ""),
+		optional.NewBoolArgument(&y, "", "y", false, ""),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	ap.UsageFrom(1, &ParsingState{RawArguments: []string{"demo"}})
+}
