@@ -125,6 +125,26 @@ This results in the following arguments and usage printing:
 
 ![](./.github/example.png)
 
+## Shell completion
+
+Generate a completion script after registering the application's options and subcommands.
+
+- For `myprog completion bash`, call `ap.WriteBashCompletion("myprog", os.Stdout)`.
+- For `myprog completion zsh`, call `ap.WriteZshCompletion("myprog", os.Stdout)`.
+
+Return or report the writer error from each handler. Use the command name users type in place of `myprog`. The scripts include registered aliases and nested subcommands, and track operands for built-in value-taking options. Generate the script again after changing the command configuration.
+
+Source the generated script in the corresponding shell:
+
+```bash
+source <(myprog completion bash)
+```
+
+```zsh
+autoload -Uz compinit && compinit
+source <(myprog completion zsh)
+```
+
 ## Contributing
 
 Pull requests are welcome. Feel free to open an issue if you want to add other features.
