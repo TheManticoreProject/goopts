@@ -34,13 +34,13 @@ func parseArgs() {
 	ap.NewIntPositionalArgument(&b, "b", "Help message for B.")
 
 	ap.NewStringArgument(&c, "-c", "--c", "", true, "Help message for C.")
-	ap.NewListOfStringsArgument(&d, "-d", "--d", []string{}, true, "Help message for D.")
-	ap.NewIntArgument(&e, "-e", "--e", 0, true, "Help message for E.")
-	ap.NewIntRangeArgument(&f, "-f", "--f", 5, 1, 10, true, "Help message for F.")
-	ap.NewListOfIntsArgument(&g, "-g", "--g", []int{}, true, "Help message for G.")
-	ap.NewMapOfHttpHeadersArgument(&i, "-i", "--i", map[string]string{}, true, "Help message for I.")
+	ap.NewListOfStringsArgument(&d, "-d", "--d", []string{}, false, "Help message for D.")
+	ap.NewIntArgument(&e, "-e", "--e", 0, false, "Help message for E.")
+	ap.NewIntRangeArgument(&f, "-f", "--f", 5, 1, 10, false, "Help message for F.")
+	ap.NewListOfIntsArgument(&g, "-g", "--g", []int{}, false, "Help message for G.")
+	ap.NewMapOfHttpHeadersArgument(&i, "-i", "--i", map[string]string{}, false, "Help message for I.")
 	ap.NewBoolArgument(&j, "-j", "--j", false, "Help message for J.")
-	ap.NewTcpPortArgument(&k, "-k", "--k", 0, true, "Help message for K.")
+	ap.NewTcpPortArgument(&k, "-k", "--k", 0, false, "Help message for K.")
 
 	// Define an argument group for database authentication
 	group_rmeag, err := ap.NewRequiredMutuallyExclusiveArgumentGroup("1. RequiredMutuallyExclusiveArgumentGroup")
@@ -56,8 +56,8 @@ func parseArgs() {
 	if err != nil {
 		fmt.Printf("[error] Error creating ArgumentGroup: %s\n", err)
 	} else {
-		group_nrmeag.NewStringArgument(&n, "-n", "--n", "", true, "Help message for N.")
-		group_nrmeag.NewStringArgument(&o, "-o", "--o", "", true, "Help message for O.")
+		group_nrmeag.NewStringArgument(&n, "-n", "--n", "", false, "Help message for N.")
+		group_nrmeag.NewStringArgument(&o, "-o", "--o", "", false, "Help message for O.")
 	}
 
 	// Define an argument group for database authentication
@@ -65,8 +65,8 @@ func parseArgs() {
 	if err != nil {
 		fmt.Printf("[error] Error creating ArgumentGroup: %s\n", err)
 	} else {
-		group_dag.NewStringArgument(&p, "-p", "--p", "", true, "Help message for P.")
-		group_dag.NewStringArgument(&q, "-q", "--q", "", true, "Help message for Q.")
+		group_dag.NewStringArgument(&p, "-p", "--p", "", false, "Help message for P.")
+		group_dag.NewStringArgument(&q, "-q", "--q", "", false, "Help message for Q.")
 	}
 
 	// Parse the flags
