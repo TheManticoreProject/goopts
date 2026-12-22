@@ -115,6 +115,9 @@ func (ap *ArgumentsParser) populateMaps(parsingState *ParsingState) {
 	// in a stable order so that error messages built from these slices are reproducible
 	for _, groupName := range ap.sortedGroupNames() {
 		group := ap.Groups[groupName]
+		if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_REQUIRED_MUTUALLY_EXCLUSIVE && len(group.Arguments) == 0 {
+			parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, "required mutually exclusive group has no options."))
+		}
 		for _, arg := range group.Arguments {
 			if shortName := arg.GetShortName(); shortName != "" {
 				if _, exists := ap.shortNameToArgument[shortName]; exists {
