@@ -66,3 +66,13 @@ func TestArgumentGroup_NewStringArgument(t *testing.T) {
 		t.Errorf("Expected long name to be '--username', got '%s'", arg.GetLongName())
 	}
 }
+
+func TestRejectBuiltInHelpAliases(t *testing.T) {
+	var value string
+	for _, aliases := range [][2]string{{"h", "other"}, {"o", "help"}} {
+		group := &ArgumentGroup{}
+		if err := group.NewStringArgument(&value, aliases[0], aliases[1], "", false, ""); err == nil {
+			t.Fatalf("accepted reserved aliases %q", aliases)
+		}
+	}
+}
