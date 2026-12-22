@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/TheManticoreProject/goopts/arguments"
 )
 
 func expectOutput(t *testing.T, name string, wanted ...string) {
@@ -84,4 +86,18 @@ func TestUsageIncludesPositionalDescription(t *testing.T) {
 		t.Fatal(err)
 	}
 	ap.UsageFrom(1, &ParsingState{RawArguments: []string{"demo"}})
+}
+
+func TestUsageIncludesCustomOptionAliases(t *testing.T) {
+	type customOption struct{ arguments.StringArgument }
+	var value string
+	arg := &customOption{}
+	arg.Init(&value, "l", "label", "", false, "")
+	if got := generateArgumentForUsageLine(arg); got != "[--label]" {
+		t.Fatalf("optional custom option: got %q", got)
+	}
+	arg.Init(&value, "l", "", "", true, "")
+	if got := generateArgumentForUsageLine(arg); got != "-l" {
+		t.Fatalf("required custom option: got %q", got)
+	}
 }
