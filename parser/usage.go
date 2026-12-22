@@ -82,7 +82,11 @@ func (ap *ArgumentsParser) UsageFrom(index int, parsingState *ParsingState) {
 		// This is the usage line ============================================================
 		// Add positional arguments
 		for _, posarg := range ap.PositionalArguments {
-			usage += fmt.Sprintf(" <%s>", posarg.GetName())
+			label := fmt.Sprintf("<%s>", posarg.GetName())
+			if !posarg.IsRequired() {
+				label = "[" + label + "]"
+			}
+			usage += " " + label
 		}
 		// Append default group arguments
 		for _, argument := range ap.Groups[""].Arguments {
