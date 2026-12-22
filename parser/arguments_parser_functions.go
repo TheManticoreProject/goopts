@@ -74,8 +74,12 @@ func (ap *ArgumentsParser) PrintArgumentTree() {
 
 	fmt.Printf("  ├─ Banner: \"%s\"\n", ap.Banner)
 
-	fmt.Printf("  ├─ Arguments (%d): \n", len(ap.Groups[""].Arguments))
-	for _, argument := range ap.Groups[""].Arguments {
+	var defaultArguments []arguments.Argument
+	if group := ap.Groups[""]; group != nil {
+		defaultArguments = group.Arguments
+	}
+	fmt.Printf("  ├─ Arguments (%d): \n", len(defaultArguments))
+	for _, argument := range defaultArguments {
 		argtype := ""
 		if _, ok := argument.(*arguments.BoolArgument); ok {
 			argtype = "bool"
@@ -92,7 +96,9 @@ func (ap *ArgumentsParser) PrintArgumentTree() {
 	// Call subgroups
 	fmt.Printf("  ├─ SubGroups: \n")
 	for _, subgroup := range ap.Groups {
-		subgroup.PrintArgumentTree(indent + 1)
+		if subgroup != nil {
+			subgroup.PrintArgumentTree(indent + 1)
+		}
 	}
 	fmt.Printf("  └──\n")
 }

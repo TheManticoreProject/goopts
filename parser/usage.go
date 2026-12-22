@@ -88,11 +88,13 @@ func (ap *ArgumentsParser) UsageFrom(index int, parsingState *ParsingState) {
 			}
 			usage += " " + label
 		}
-		// Append default group arguments
-		for _, argument := range ap.Groups[""].Arguments {
-			output := generateArgumentForUsageLine(argument)
-			if len(output) != 0 {
-				usage += " " + output
+		// Append default group arguments when a default group exists.
+		if group := ap.Groups[""]; group != nil {
+			for _, argument := range group.Arguments {
+				output := generateArgumentForUsageLine(argument)
+				if len(output) != 0 {
+					usage += " " + output
+				}
 			}
 		}
 		// Prepare to iterate over groups sorted alphabetically by their names
@@ -123,6 +125,9 @@ func (ap *ArgumentsParser) UsageFrom(index int, parsingState *ParsingState) {
 		// This is the detailled help for each group ============================================================
 		for _, groupname := range groupNames {
 			group := ap.Groups[groupname]
+			if group == nil {
+				continue
+			}
 
 			// This is the default group, we want to print differently
 			if groupname == "" {

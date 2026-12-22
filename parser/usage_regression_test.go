@@ -1,0 +1,46 @@
+package parser
+
+import (
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+)
+
+func expectOutput(t *testing.T, name string, wanted ...string) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], "-test.run=^"+name+"$")
+	cmd.Env = append(os.Environ(), "GOOPTS_TEST_OUTPUT="+name)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("parser subprocess: %v\n%s", err, out)
+	}
+	for _, want := range wanted {
+		if !strings.Contains(string(out), want) {
+			t.Fatalf("missing %q in output:\n%s", want, out)
+		}
+	}
+}
+
+func TestUsageAndTreeWithoutDefaultGroup(t *testing.T) {
+	const name = "TestUsageAndTreeWithoutDefaultGroup"
+	if os.Getenv("GOOPTS_TEST_OUTPUT") != name {
+		expectOutput(t, name, "<target>", "--named", "Arguments (0)")
+		return
+	}
+	ap := NewParser("")
+	var target string
+	if err := ap.NewStringPositionalArgument(&target, "target", ""); err != nil {
+		t.Fatal(err)
+	}
+	group, err := ap.NewArgumentGroup("Options")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var named bool
+	if err := group.NewBoolArgument(&named, "", "named", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.UsageFrom(1, &ParsingState{RawArguments: []string{"demo"}})
+	ap.PrintArgumentTree()
+}
