@@ -115,10 +115,18 @@ func (ap *ArgumentsParser) populateMaps(parsingState *ParsingState) {
 		group := ap.Groups[groupName]
 		for _, arg := range group.Arguments {
 			if shortName := arg.GetShortName(); shortName != "" {
-				ap.shortNameToArgument[shortName] = arg
+				if _, exists := ap.shortNameToArgument[shortName]; exists {
+					parsingState.AddErrorMessage(fmt.Sprintf("Duplicate option alias %q.", shortName))
+				} else {
+					ap.shortNameToArgument[shortName] = arg
+				}
 			}
 			if longName := arg.GetLongName(); longName != "" {
-				ap.longNameToArgument[longName] = arg
+				if _, exists := ap.longNameToArgument[longName]; exists {
+					parsingState.AddErrorMessage(fmt.Sprintf("Duplicate option alias %q.", longName))
+				} else {
+					ap.longNameToArgument[longName] = arg
+				}
 			}
 			// In a mutually exclusive group, whether a member has to be set is decided by the
 			// group rule, so its individual required flag is not enforced on its own: doing so
@@ -170,6 +178,9 @@ func (ap *ArgumentsParser) populateMaps(parsingState *ParsingState) {
 //	are found, error messages will be displayed, and the program will exit with a non-zero status.
 func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 	ap.populateMaps(parsingState)
+	if len(parsingState.ErrorMessages) != 0 {
+		ap.exitWithParseErrors(index, parsingState)
+	}
 
 	// Print the banner if it is set and the option is enabled
 	if len(ap.Banner) != 0 && ap.Options.ShowBannerOnRun {
@@ -386,12 +397,16 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 
 	// If there are error messages, print usage and exit
 	if len(parsingState.ErrorMessages) != 0 {
-		ap.UsageFrom(index, parsingState)
-		for _, errmsg := range parsingState.ErrorMessages {
-			fmt.Printf("[!] %s\n", errmsg)
-		}
-		os.Exit(1)
+		ap.exitWithParseErrors(index, parsingState)
 	}
+}
+
+func (ap *ArgumentsParser) exitWithParseErrors(index int, parsingState *ParsingState) {
+	ap.UsageFrom(index, parsingState)
+	for _, errmsg := range parsingState.ErrorMessages {
+		fmt.Printf("[!] %s\n", errmsg)
+	}
+	os.Exit(1)
 }
 
 func isBuiltInArgument(arg arguments.Argument) bool {
