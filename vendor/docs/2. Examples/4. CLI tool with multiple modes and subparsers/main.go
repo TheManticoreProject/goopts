@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/TheManticoreProject/goopts/subparser"
+	"github.com/TheManticoreProject/goopts/parser"
 )
 
 var (
@@ -18,10 +18,9 @@ var (
 
 func parseArgs() {
 	// Create a new arguments parser with a custom banner
-	asp := subparser.ArgumentsSubparser{
-		Banner: "PoC of goopts parsing v.1.1 - by Remi GASCOU (Podalirius)",
-		Name:   "mode",
-	}
+	asp := parser.NewParser("PoC of goopts parsing v.1.1 - by Remi GASCOU (Podalirius)")
+	var mode string
+	asp.SetupSubParsing("mode", &mode, false)
 
 	// Define positional subparsers
 	subparser_recon := asp.AddSubParser("recon", "Reconnaissance mode.")
