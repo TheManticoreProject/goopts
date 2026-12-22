@@ -68,3 +68,19 @@ func TestOptionalPositionalMayBeOmitted(t *testing.T) {
 	}
 	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo"}})
 }
+
+func TestInvalidBooleanPositional(t *testing.T) {
+	const name = "TestInvalidBooleanPositional"
+	if os.Getenv("GOOPTS_TEST_PARSE_ERROR") != name {
+		expectParseError(t, name, `Error parsing positional argument <enabled>: invalid boolean value "maybe"`)
+		return
+	}
+	ap := NewParser("")
+	var enabled bool
+	arg := positionals.BoolPositionalArgument{}
+	arg.Init(&enabled, "enabled", "")
+	if err := ap.RegisterPositional(&arg); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "maybe"}})
+}
