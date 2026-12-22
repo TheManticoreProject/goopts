@@ -302,6 +302,10 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 					attachedWithTail = true
 				}
 			}
+			if _, isBool := arg.(*arguments.BoolArgument); isBool && attached {
+				parsingState.AddErrorMessage(fmt.Sprintf("Boolean argument %q does not take a value.", name))
+				continue
+			}
 			remaining, err := arg.Consume(input)
 			if err != nil {
 				parsingState.AddErrorMessage(fmt.Sprintf("Error parsing argument: %s", err))
