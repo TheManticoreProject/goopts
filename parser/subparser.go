@@ -62,6 +62,7 @@ func (sp *SubParsers) resolve(name string) (string, *ArgumentsParser, bool) {
 // is: names are compared when they are looked up, not rewritten when they are registered, so the
 // name stays available for the usage output and for the value SetupSubParsing binds.
 //
+// Registering a duplicate name returns the existing parser and keeps its configuration.
 // The new parser inherits the case sensitivity of the parser it is registered on, and can override
 // it with SetSubparserNameCaseSensitive.
 //
@@ -70,6 +71,10 @@ func (sp *SubParsers) resolve(name string) (string, *ArgumentsParser, bool) {
 // another one. SetupSubParsing is still what binds a pointer to receive the selected subparser
 // name; without it the name is matched and dispatched but not stored anywhere.
 func (sp *SubParsers) AddSubParser(name, banner string) *ArgumentsParser {
+	if parser := sp.Parsers[name]; parser != nil {
+		sp.Enabled = true
+		return parser
+	}
 	parser_ptr := &ArgumentsParser{
 		Banner: banner,
 		Options: ArgumentsParserOptions{
