@@ -105,3 +105,11 @@ func TestStringToIntNativeBoundsAcrossBases(t *testing.T) {
 		}
 	}
 }
+
+func TestListOfStringsEscapesEachItem(t *testing.T) {
+	got := ListOfStrings([]string{`red", "blue`, "line\nnext", `one\two`, "\x00"})
+	want := `["red\", \"blue", "line\nnext", "one\\two", "\x00"]`
+	if got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}

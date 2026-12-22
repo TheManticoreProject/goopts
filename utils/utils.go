@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 )
@@ -50,30 +49,13 @@ func GenerateLongAndShortNames(longName, shortName string) (string, string) {
 }
 
 // ListOfStrings converts a slice of strings into a formatted string representation.
-// Each element of the slice is enclosed in double quotes and separated by commas.
-// The entire output is enclosed in square brackets, mimicking a JSON-style array.
-//
-// Parameters:
-//
-//	l ([]string): The slice of strings to be formatted.
-//
-// Returns:
-//
-//	string: A formatted string representation of the slice, with each element quoted and separated by commas.
-//	        Example: ["item1", "item2", "item3"]
-func ListOfStrings(l []string) string {
-	outputString := "["
-
-	for k, a := range l {
-		if k == (len(l) - 1) {
-			outputString = fmt.Sprintf("%s\"%s\"", outputString, a)
-		} else {
-			outputString = fmt.Sprintf("%s\"%s\", ", outputString, a)
-		}
+// Each element is formatted as a Go string literal, with quotes and control characters escaped.
+func ListOfStrings(values []string) string {
+	quoted := make([]string, len(values))
+	for i, value := range values {
+		quoted[i] = strconv.Quote(value)
 	}
-	outputString = fmt.Sprintf("%s]", outputString)
-
-	return outputString
+	return "[" + strings.Join(quoted, ", ") + "]"
 }
 
 // StringToInt converts a string representation of an integer in various formats
