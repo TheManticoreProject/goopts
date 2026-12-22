@@ -87,6 +87,11 @@ func (ag *ArgumentGroup) Register(arg arguments.Argument) error {
 		}
 	}
 
+	if configurable, ok := arg.(interface{ ValidateConfiguration() error }); ok {
+		if err := configurable.ValidateConfiguration(); err != nil {
+			return fmt.Errorf("invalid configuration for option %q %q: %w", short, long, err)
+		}
+	}
 	if ag.ShortNameToArgument == nil {
 		ag.ShortNameToArgument = make(map[string]arguments.Argument)
 	}

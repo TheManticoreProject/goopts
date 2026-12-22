@@ -111,6 +111,18 @@ func (arg *TcpPortArgument) Init(value *int, shortName, longName string, default
 	arg.DefaultValue = defaultValue
 }
 
+// ValidateConfiguration checks that an omitted port has a valid default.
+func (arg *TcpPortArgument) ValidateConfiguration() error {
+	if !validTCPPort(arg.DefaultValue) {
+		return fmt.Errorf("TCP port default %d is outside range 0-65535", arg.DefaultValue)
+	}
+	return nil
+}
+
+func validTCPPort(port int) bool {
+	return port >= 0 && port <= 65535
+}
+
 // Consume processes the command-line arguments and sets the value of the TcpPortArgument.
 //
 // The function iterates through the provided arguments and checks if any of them match the short or long name of the TcpPortArgument.
@@ -132,7 +144,7 @@ func (arg *TcpPortArgument) Consume(arguments []string) ([]string, error) {
 				// ParseInt failed, raise error and return the original arguments
 				return arguments, fmt.Errorf("%s %s: could not parse integer: %s", arguments[0], arguments[1], err)
 			}
-			if value < 0 || value > 65535 {
+			if !validTCPPort(value) {
 				// ParseInt failed, raise error and return the original arguments
 				return arguments, fmt.Errorf("%s %s: TCP port value has to be in range 0-65535", arguments[0], arguments[1])
 			}
