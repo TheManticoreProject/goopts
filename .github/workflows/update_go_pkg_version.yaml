@@ -14,14 +14,16 @@ jobs:
     - name: Checkout code
       uses: actions/checkout@v3
 
-    - name: Extract version from tag
-      id: extract_version
+    - name: Look up the release checksum
       run: |
-        TAG=${GITHUB_REF#refs/tags/}
-        echo "VERSION=${TAG}" >> $GITHUB_ENV
+        set -euo pipefail
+        if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+          echo "Select a version tag to look up." >&2
+          exit 1
+        fi
 
-    - name: Update go pkg cache
-      run: |
-        curl -v https://sum.golang.org/lookup/github.com/${GITHUB_REPOSITORY}@${{ env.VERSION }}
-      env:
-        VERSION: ${{ env.VERSION }}
+        version=${GITHUB_REF#refs/tags/}
+        module=$(awk '$1 == "module" { print $2; exit }' go.mod)
+        # The Go module protocol escapes uppercase letters as ! followed by lowercase.
+        release=$(printf '%s@%s' "$module" "$version" | LC_ALL=C sed 's/[A-Z]/!\L&/g')
+        curl --globoff --fail-with-body --silent --show-error -- "https://sum.golang.org/lookup/$release"
