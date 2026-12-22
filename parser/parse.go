@@ -203,7 +203,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 	if ap.SubParsers.active() {
 		if index >= 0 && index < len(parsingState.RawArguments) {
 			subparserName := parsingState.RawArguments[index]
-			if subparserName == "-h" || subparserName == "--help" {
+			if isHelpAlias(subparserName) {
 				ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
 				os.Exit(0)
 			}
@@ -297,7 +297,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 			}
 
 			name, value, attached := strings.Cut(token, "=")
-			if name == "-h" || name == "--help" {
+			if isHelpAlias(name) {
 				ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
 				os.Exit(0)
 			}

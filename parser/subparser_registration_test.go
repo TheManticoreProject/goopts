@@ -172,3 +172,20 @@ func TestDuplicateSubparserKeepsExistingConfiguration(t *testing.T) {
 		t.Fatalf("original parser configuration was lost: %q, %q", first.Banner, label)
 	}
 }
+
+func TestReservedHelpAliasDoesNotResolveToSubparser(t *testing.T) {
+	ap := NewParser("")
+	var selected string
+	ap.SetupSubParsing("command", &selected, true)
+	if ap.AddSubParser("--help", "") != nil {
+		t.Fatal("registered a reserved help alias")
+	}
+	child := ap.AddSubParser("-H", "Uppercase command")
+	if ap.SubParsers.GetSubParser("-h") != nil || ap.SubParsers.GetSubParser("-H") != child {
+		t.Fatal("reserved help alias and uppercase command were not distinguished")
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "-H"}})
+	if selected != "-H" {
+		t.Fatalf("got command %q, want -H", selected)
+	}
+}
