@@ -63,6 +63,15 @@ type ArgumentGroup struct {
 // and appends it to the Arguments slice.
 func (ag *ArgumentGroup) Register(arg arguments.Argument) error {
 	short, long := arg.GetShortName(), arg.GetLongName()
+	if short == "" && long == "" {
+		return fmt.Errorf("argument must have at least one alias")
+	}
+	if short != "" && (!strings.HasPrefix(short, "-") || strings.HasPrefix(short, "--") || strings.Contains(short, "=")) {
+		return fmt.Errorf("invalid short argument alias %q", short)
+	}
+	if long != "" && (!strings.HasPrefix(long, "--") || strings.Contains(long, "=")) {
+		return fmt.Errorf("invalid long argument alias %q", long)
+	}
 	if short == "-h" || short == "--help" || long == "-h" || long == "--help" {
 		return fmt.Errorf("argument alias is reserved for help")
 	}
