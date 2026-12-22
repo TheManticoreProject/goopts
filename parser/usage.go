@@ -47,19 +47,25 @@ func programName(parsingState *ParsingState) string {
 // The function ensures that the usage information is displayed in a clear and organized manner, making it easy for users to understand
 // the available command-line arguments and their descriptions.
 func (ap *ArgumentsParser) UsageFrom(index int, parsingState *ParsingState) {
-	ap.usageFrom(index, parsingState, false)
+	ap.usageFrom(usagePrefix(index, parsingState), parsingState, false)
 }
 
-func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bannerAlreadyShown bool) {
+func usagePrefix(index int, parsingState *ParsingState) []string {
+	end := min(index, len(parsingState.RawArguments))
+	if end <= 1 {
+		return nil
+	}
+	return parsingState.RawArguments[1:end:end]
+}
+
+func (ap *ArgumentsParser) usageFrom(path []string, parsingState *ParsingState, bannerAlreadyShown bool) {
 	usage := "Usage: " + programName(parsingState)
 	if !bannerAlreadyShown && ap.Options.ShowBannerOnHelp && ap.Banner != "" {
 		usage = ap.Banner + "\n\n" + usage
 	}
 
-	// The index and the raw arguments both come from the caller, so the subparser prefix is
-	// limited to the arguments that are actually there
-	for k := 1; k < index && k < len(parsingState.RawArguments); k++ {
-		usage += " " + parsingState.RawArguments[k]
+	for _, command := range path {
+		usage += " " + command
 	}
 
 	// Add subparsers
@@ -71,7 +77,7 @@ func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bann
 			}
 		}
 		sort.Strings(names)
-		usage += " <" + strings.Join(names, "|") + ">"
+		usage += ap.optionSynopsis() + " <" + strings.Join(names, "|") + ">"
 
 		// Compute the maximum length of the subparser names
 		maxLen := 0
@@ -86,6 +92,7 @@ func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bann
 		for _, name := range names {
 			usage += fmt.Sprintf(fmtString, name, ap.SubParsers.Parsers[name].Banner)
 		}
+		usage += ap.optionDetails()
 
 	} else {
 		// This is the usage line ============================================================
@@ -97,38 +104,8 @@ func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bann
 			}
 			usage += " " + label
 		}
-		// Prepare to iterate over groups sorted alphabetically by their names
-		groupNames := make([]string, 0, len(ap.Groups))
-		for groupname := range ap.Groups {
-			groupNames = append(groupNames, groupname)
-		}
-		sort.Strings(groupNames)
+		usage += ap.optionSynopsis()
 
-		// Append arguments in groups
-		for _, groupname := range groupNames {
-			group := ap.Groups[groupname]
-			if group == nil {
-				continue
-			}
-			if isMutuallyExclusiveGroup(group.Type) {
-				if len(group.Arguments) != 0 {
-					choices := make([]string, 0, len(group.Arguments))
-					for _, arg := range group.Arguments {
-						choices = append(choices, usageOption(arg))
-					}
-					alternatives := strings.Join(choices, " | ")
-					if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_REQUIRED_MUTUALLY_EXCLUSIVE {
-						usage += " (" + alternatives + ")"
-					} else {
-						usage += " [" + alternatives + "]"
-					}
-				}
-				continue
-			}
-			for _, argument := range group.Arguments {
-				usage += " " + generateArgumentForUsageLine(argument)
-			}
-		}
 		usage += "\n\n"
 
 		if len(ap.PositionalArguments) != 0 {
@@ -139,32 +116,69 @@ func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bann
 			usage += "\n"
 		}
 
-		// This is the detailled help for each group ============================================================
-		for _, groupname := range groupNames {
-			group := ap.Groups[groupname]
-			if group == nil {
-				continue
-			}
+		usage += ap.optionDetails()
 
-			// This is the default group, we want to print differently
-			if groupname == "" {
-				fmtString := fmt.Sprintf("  %s %%s\n", computePaddingFormat(ap.Groups[""].Arguments))
-				for _, argument := range group.Arguments {
-					usage += generateArgumentLineInHelp(argument, fmtString)
-				}
-			} else {
-				fmtString := fmt.Sprintf("    %s %%s\n", computePaddingFormat(group.Arguments))
-				usage += fmt.Sprintf("\n  %s:\n", group.Name)
-				for _, argument := range group.Arguments {
-					usage += generateArgumentLineInHelp(argument, fmtString)
-				}
-			}
-
-		}
 	}
 
 	// Finally print the usage
 	fmt.Printf("%s\n", usage)
+}
+
+func (ap *ArgumentsParser) optionSynopsis() string {
+	output := ""
+	// Append arguments in groups
+	for _, groupname := range ap.sortedGroupNames() {
+		group := ap.Groups[groupname]
+		if group == nil {
+			continue
+		}
+		if isMutuallyExclusiveGroup(group.Type) {
+			if len(group.Arguments) != 0 {
+				choices := make([]string, 0, len(group.Arguments))
+				for _, arg := range group.Arguments {
+					choices = append(choices, usageOption(arg))
+				}
+				alternatives := strings.Join(choices, " | ")
+				if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_REQUIRED_MUTUALLY_EXCLUSIVE {
+					output += " (" + alternatives + ")"
+				} else {
+					output += " [" + alternatives + "]"
+				}
+			}
+			continue
+		}
+		for _, argument := range group.Arguments {
+			output += " " + generateArgumentForUsageLine(argument)
+		}
+	}
+	return output
+}
+
+func (ap *ArgumentsParser) optionDetails() string {
+	output := ""
+	// This is the detailled help for each group ============================================================
+	for _, groupname := range ap.sortedGroupNames() {
+		group := ap.Groups[groupname]
+		if group == nil {
+			continue
+		}
+
+		// This is the default group, we want to print differently
+		if groupname == "" {
+			fmtString := fmt.Sprintf("  %s %%s\n", computePaddingFormat(ap.Groups[""].Arguments))
+			for _, argument := range group.Arguments {
+				output += generateArgumentLineInHelp(argument, fmtString)
+			}
+		} else {
+			fmtString := fmt.Sprintf("    %s %%s\n", computePaddingFormat(group.Arguments))
+			output += fmt.Sprintf("\n  %s:\n", group.Name)
+			for _, argument := range group.Arguments {
+				output += generateArgumentLineInHelp(argument, fmtString)
+			}
+		}
+
+	}
+	return output
 }
 
 // Usage prints the usage information for the command-line arguments.

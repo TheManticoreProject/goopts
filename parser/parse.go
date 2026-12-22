@@ -3,6 +3,7 @@ package parser
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -119,6 +120,15 @@ func (ap *ArgumentsParser) populateMaps(parsingState *ParsingState) {
 			parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, "required mutually exclusive group has no options."))
 		}
 		for _, arg := range group.Arguments {
+			if ap.SubParsers.active() {
+				for _, alias := range []string{arg.GetShortName(), arg.GetLongName()} {
+					if alias != "" {
+						if _, _, found := ap.SubParsers.resolve(alias); found {
+							parsingState.AddErrorMessage(fmt.Sprintf("Option alias %q conflicts with a subparser name.", alias))
+						}
+					}
+				}
+			}
 			if shortName := arg.GetShortName(); shortName != "" {
 				if _, exists := ap.shortNameToArgument[shortName]; exists {
 					parsingState.AddErrorMessage(fmt.Sprintf("Duplicate option alias %q.", shortName))
@@ -183,238 +193,268 @@ func (ap *ArgumentsParser) populateMaps(parsingState *ParsingState) {
 //	are found, error messages will be displayed, and the program will exit with a non-zero status.
 func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 	parsingState.ParsedArguments = ParsedArguments{}
-	ap.parseFrom(index, parsingState)
+	var rawArguments []string
+	if index >= 0 && index < len(parsingState.RawArguments) {
+		rawArguments = parsingState.RawArguments[index:]
+	}
+	ap.parseFrom(rawArguments, usagePrefix(index, parsingState), parsingState)
 }
 
-func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
+func (ap *ArgumentsParser) parseFrom(rawArguments, path []string, parsingState *ParsingState) {
 	ap.populateMaps(parsingState)
-	defer func() {
-		ap.lastPresentAliases = parsingState.ParsedArguments.presentAliases()
-	}()
 	// Print the banner if it is set and the option is enabled.
 	if ap.Options.ShowBannerOnRun && ap.Banner != "" {
 		fmt.Printf("%s\n\n", ap.Banner)
 	}
 	if len(parsingState.ErrorMessages) != 0 {
-		ap.exitWithParseErrors(index, parsingState)
+		ap.exitWithParseErrors(path, parsingState)
 	}
 
-	// Handle subparsers if enabled
+	for _, arg := range ap.allArguments {
+		arg.ResetDefaultValue()
+	}
+
+	provided := make(map[string]arguments.Argument)
 	if ap.SubParsers.active() {
-		if index >= 0 && index < len(parsingState.RawArguments) {
-			subparserName := parsingState.RawArguments[index]
-			if isHelpAlias(subparserName) {
-				ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
-				os.Exit(0)
-			}
-			if registeredName, asp, exists := ap.SubParsers.resolve(subparserName); exists {
-				// Set the subparser name value to the pointer, which is only supplied by
-				// SetupSubParsing: subparsers registered without it have nowhere to store the name.
-				// The name stored is the one the subparser was registered with, not the one that
-				// was typed, so that callers can compare it to the names they registered even when
-				// matching is case-insensitive.
+		remaining := ap.parseOptions(rawArguments, path, parsingState, provided, true)
+		ap.validateOptions(parsingState, provided)
+		if len(remaining) != 0 {
+			subparserName := remaining[0]
+			if registeredName, child, found := ap.SubParsers.resolve(subparserName); found {
+				if len(parsingState.ErrorMessages) != 0 {
+					ap.exitWithParseErrors(path, parsingState)
+				}
 				if ap.SubParsers.Value != nil {
-					*(ap.SubParsers.Value) = registeredName
+					*ap.SubParsers.Value = registeredName
 				}
-				asp.parseFrom(index+1, parsingState)
+				ap.savePresence(provided)
+				child.parseFrom(remaining[1:], append(path, subparserName), parsingState)
+				maps.Copy(ap.lastPresentAliases, child.lastPresentAliases)
 				return
-			} else {
-				parsingState.AddErrorMessage(fmt.Sprintf("No subparser with name \"%s\" was found.", subparserName))
 			}
-		} else {
-			ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
-			os.Exit(1)
+			parsingState.AddErrorMessage(fmt.Sprintf("No subparser with name %q was found.", subparserName))
 		}
-	} else {
-		// The index comes from the caller and can point past the end of the raw arguments, in
-		// which case there is simply nothing left to parse
-		rawArguments := []string{}
-		if index >= 0 && index < len(parsingState.RawArguments) {
-			rawArguments = parsingState.RawArguments[index:]
+		ap.exitWithParseErrors(path, parsingState)
+	}
+
+	// Positional arguments precede the first flag.
+	firstFlag := len(rawArguments)
+	for k, arg := range rawArguments {
+		if strings.HasPrefix(arg, "-") && !ap.isNegativeIntPositional(k, arg) {
+			firstFlag = k
+			break
 		}
+	}
+	potentialPositionalArguments := rawArguments[:firstFlag]
 
-		// Reset all arguments to their default values
-		for _, arg := range ap.allArguments {
-			arg.ResetDefaultValue()
-		}
-
-		// Positional arguments precede the first flag.
-		firstFlag := len(rawArguments)
-		for k, arg := range rawArguments {
-			if strings.HasPrefix(arg, "-") && !ap.isNegativeIntPositional(k, arg) {
-				firstFlag = k
-				break
-			}
-		}
-		potentialPositionalArguments := rawArguments[:firstFlag]
-
-		// Parse the positional arguments first
-		missingPositionalArguments := []string{}
-		for k, posarg := range ap.PositionalArguments {
-			if k < len(potentialPositionalArguments) {
-				_, err := posarg.Consume([]string{potentialPositionalArguments[k]})
-				if err != nil {
-					parsingState.AddErrorMessage(fmt.Sprintf("Error parsing positional argument <%s>: %s", posarg.GetName(), err))
-				} else {
-					parsingState.ParsedArguments.AddPositionalArgument(&posarg)
-				}
-			} else if posarg.IsRequired() {
-				missingPositionalArguments = append(missingPositionalArguments, posarg.GetName())
-			}
-		}
-		if len(missingPositionalArguments) != 0 {
-			if len(missingPositionalArguments) == 1 {
-				parsingState.ErrorMessages = append(parsingState.ErrorMessages, fmt.Sprintf("Missing %d positional argument: <%s>.", len(missingPositionalArguments), missingPositionalArguments[0]))
-			} else {
-				errmsg := fmt.Sprintf("Missing %d positional arguments:", len(missingPositionalArguments))
-				for _, posarg := range missingPositionalArguments {
-					errmsg = errmsg + fmt.Sprintf(" <%s>", posarg)
-				}
-				errmsg = errmsg + "."
-				parsingState.AddErrorMessage(errmsg)
-			}
-		}
-		if len(potentialPositionalArguments) > len(ap.PositionalArguments) {
-			leftoverPositionalArguments := potentialPositionalArguments[len(ap.PositionalArguments):]
-			if len(leftoverPositionalArguments) == 1 {
-				parsingState.ErrorMessages = append(parsingState.ErrorMessages, fmt.Sprintf("Got %d more positional argument than expected: \"%s\".", len(leftoverPositionalArguments), leftoverPositionalArguments[0]))
-			} else {
-				errmsg := fmt.Sprintf("Got %d more positional argument than expected: ", len(leftoverPositionalArguments))
-				for _, loposarg := range leftoverPositionalArguments {
-					errmsg = errmsg + fmt.Sprintf(" \"%s\"", loposarg)
-				}
-				errmsg = errmsg + "."
-				parsingState.AddErrorMessage(errmsg)
-			}
-		}
-
-		otherArguments := slices.Clone(rawArguments[firstFlag:])
-		for k := 0; k < len(otherArguments); k++ {
-			token := otherArguments[k]
-			if !strings.HasPrefix(token, "-") {
-				parsingState.AddErrorMessage(fmt.Sprintf("Unexpected argument %q.", token))
-				continue
-			}
-
-			name, value, attached := strings.Cut(token, "=")
-			if isHelpAlias(name) {
-				ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
-				os.Exit(0)
-			}
-
-			arg := ap.shortNameToArgument[name]
-			if strings.HasPrefix(name, "--") {
-				arg = ap.longNameToArgument[name]
-			}
-			if arg == nil {
-				parsingState.AddErrorMessage(fmt.Sprintf("Unknown argument \"%s\".", name))
-				continue
-			}
-
-			input := otherArguments[k:]
-			attachedWithTail := false
-			if attached {
-				// Built-ins consume at most the flag and one value. A custom
-				// consumer may need the tail, so give it an independent slice.
-				if isBuiltInArgument(arg) {
-					input = []string{name, value}
-				} else {
-					input = make([]string, len(input)+1)
-					input[0], input[1] = name, value
-					copy(input[2:], otherArguments[k+1:])
-					attachedWithTail = true
-				}
-			}
-			if _, isBool := arg.(*arguments.BoolArgument); isBool && attached {
-				parsingState.AddErrorMessage(fmt.Sprintf("Boolean argument %q does not take a value.", name))
-				continue
-			}
-			remaining, err := arg.Consume(input)
+	// Parse the positional arguments first
+	missingPositionalArguments := []string{}
+	for k, posarg := range ap.PositionalArguments {
+		if k < len(potentialPositionalArguments) {
+			_, err := posarg.Consume([]string{potentialPositionalArguments[k]})
 			if err != nil {
-				parsingState.AddErrorMessage(fmt.Sprintf("Error parsing argument: %s", err))
-			} else if len(remaining) >= len(input) {
-				parsingState.AddErrorMessage(fmt.Sprintf("Missing value for argument %q.", name))
+				parsingState.AddErrorMessage(fmt.Sprintf("Error parsing positional argument <%s>: %s", posarg.GetName(), err))
 			} else {
-				parsingState.ParsedArguments.AddArgument(&arg)
+				parsingState.ParsedArguments.AddPositionalArgument(&posarg)
 			}
-			consumed := len(input) - len(remaining)
-			if attached {
-				consumed--
-			}
-			if attachedWithTail {
-				// Keep any edits a custom consumer made to the raw tail.
-				otherArguments = input[2:]
-				k = -1
-			}
-			k += max(1, consumed) - 1
+		} else if posarg.IsRequired() {
+			missingPositionalArguments = append(missingPositionalArguments, posarg.GetName())
 		}
-
-		// Check if all required arguments have been parsed
-		requiredArgumentsMissing := []string{}
-		for _, arg := range ap.requiredArguments {
-			if !parsingState.ParsedArguments.has(arg) {
-				requiredArgumentsMissing = append(requiredArgumentsMissing, optionName(arg))
+	}
+	if len(missingPositionalArguments) != 0 {
+		if len(missingPositionalArguments) == 1 {
+			parsingState.ErrorMessages = append(parsingState.ErrorMessages, fmt.Sprintf("Missing %d positional argument: <%s>.", len(missingPositionalArguments), missingPositionalArguments[0]))
+		} else {
+			errmsg := fmt.Sprintf("Missing %d positional arguments:", len(missingPositionalArguments))
+			for _, posarg := range missingPositionalArguments {
+				errmsg = errmsg + fmt.Sprintf(" <%s>", posarg)
 			}
+			errmsg = errmsg + "."
+			parsingState.AddErrorMessage(errmsg)
 		}
-		if len(requiredArgumentsMissing) != 0 {
-			if len(requiredArgumentsMissing) == 1 {
-				parsingState.AddErrorMessage(fmt.Sprintf("Missing required argument \"%s\"", requiredArgumentsMissing[0]))
-			} else {
-				parsingState.AddErrorMessage(fmt.Sprintf("Missing required arguments \"%s\"", strings.Join(requiredArgumentsMissing, "\", \"")))
+	}
+	if len(potentialPositionalArguments) > len(ap.PositionalArguments) {
+		leftoverPositionalArguments := potentialPositionalArguments[len(ap.PositionalArguments):]
+		if len(leftoverPositionalArguments) == 1 {
+			parsingState.ErrorMessages = append(parsingState.ErrorMessages, fmt.Sprintf("Got %d more positional argument than expected: \"%s\".", len(leftoverPositionalArguments), leftoverPositionalArguments[0]))
+		} else {
+			errmsg := fmt.Sprintf("Got %d more positional argument than expected: ", len(leftoverPositionalArguments))
+			for _, loposarg := range leftoverPositionalArguments {
+				errmsg = errmsg + fmt.Sprintf(" \"%s\"", loposarg)
 			}
-		}
-
-		// Check if all required arguments in groups have been parsed, in a stable order so that
-		// the resulting error messages are always reported in the same sequence
-		for _, groupName := range ap.sortedGroupNames() {
-			group := ap.Groups[groupName]
-			argumentsPresent := []string{}
-			argumentsMissing := []string{}
-			for _, arg := range group.Arguments {
-				if parsingState.ParsedArguments.has(arg) {
-					argumentsPresent = append(argumentsPresent, optionName(arg))
-				} else {
-					argumentsMissing = append(argumentsMissing, optionName(arg))
-				}
-			}
-
-			if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_REQUIRED_MUTUALLY_EXCLUSIVE {
-				// One needs to be set, and one only
-				if len(argumentsPresent) == 0 {
-					if len(argumentsMissing) == 1 {
-						parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("the argument \"%s\" needs to be set.", argumentsMissing[0])))
-					} else if len(argumentsMissing) > 1 {
-						parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("at least one of the arguments \"%s\" needs to be set.", strings.Join(argumentsMissing, "\", \""))))
-					}
-				} else if len(argumentsPresent) > 1 {
-					parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("arguments \"%s\" cannot be set together.", strings.Join(argumentsPresent, "\", \""))))
-				}
-			} else if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_NOT_REQUIRED_MUTUALLY_EXCLUSIVE {
-				// None can be set but if one is set then only one has to be set
-				if len(argumentsPresent) > 1 {
-					parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("arguments \"%s\" cannot be set together.", strings.Join(argumentsPresent, "\", \""))))
-				}
-			} else if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_DEPENDENT {
-				// If one is set, all need to be set
-				if len(argumentsMissing) != 0 {
-					if len(argumentsPresent) > 1 {
-						parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("when arguments \"%s\" are set, \"%s\" need to be set too.", strings.Join(argumentsPresent, "\", \""), strings.Join(argumentsMissing, "\", \""))))
-					} else if len(argumentsPresent) == 1 {
-						parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("when argument \"%s\" is set, \"%s\" need to be set too.", argumentsPresent[0], strings.Join(argumentsMissing, "\", \""))))
-					}
-				}
-			}
+			errmsg = errmsg + "."
+			parsingState.AddErrorMessage(errmsg)
 		}
 	}
 
-	// If there are error messages, print usage and exit
+	ap.parseOptions(rawArguments[firstFlag:], path, parsingState, provided, false)
+	ap.validateOptions(parsingState, provided)
 	if len(parsingState.ErrorMessages) != 0 {
-		ap.exitWithParseErrors(index, parsingState)
+		ap.exitWithParseErrors(path, parsingState)
+	}
+	ap.savePresence(provided)
+}
+
+// parseOptions leaves the first possible command unconsumed in subcommand mode.
+func (ap *ArgumentsParser) parseOptions(rawArguments, path []string, parsingState *ParsingState, provided map[string]arguments.Argument, subcommands bool) []string {
+
+	otherArguments := slices.Clone(rawArguments)
+	for len(otherArguments) != 0 {
+		token := otherArguments[0]
+		name, value, attached := strings.Cut(token, "=")
+		if isHelpAlias(token) || (!subcommands && isHelpAlias(name)) {
+			ap.usageFrom(path, parsingState, ap.Options.ShowBannerOnRun)
+			os.Exit(0)
+		}
+		if subcommands {
+			if _, _, found := ap.SubParsers.resolve(token); found {
+				return otherArguments
+			}
+		}
+		if !strings.HasPrefix(token, "-") {
+			if subcommands {
+				return otherArguments
+			}
+			parsingState.AddErrorMessage(fmt.Sprintf("Unexpected argument %q.", token))
+			otherArguments = otherArguments[1:]
+			continue
+		}
+
+		arg := ap.shortNameToArgument[name]
+		if strings.HasPrefix(name, "--") {
+			arg = ap.longNameToArgument[name]
+		}
+		if arg == nil {
+			if subcommands {
+				return otherArguments
+			}
+			parsingState.AddErrorMessage(fmt.Sprintf("Unknown argument \"%s\".", name))
+			otherArguments = otherArguments[1:]
+			continue
+		}
+
+		input := otherArguments
+		attachedWithTail := false
+		if attached {
+			// Built-ins consume at most the flag and one value. A custom
+			// consumer may need the tail, so give it an independent slice.
+			if isBuiltInArgument(arg) {
+				input = []string{name, value}
+			} else {
+				input = make([]string, len(input)+1)
+				input[0], input[1] = name, value
+				copy(input[2:], otherArguments[1:])
+				attachedWithTail = true
+			}
+		}
+		if _, isBool := arg.(*arguments.BoolArgument); isBool && attached {
+			parsingState.AddErrorMessage(fmt.Sprintf("Boolean argument %q does not take a value.", name))
+			otherArguments = otherArguments[1:]
+			continue
+		}
+		remaining, err := arg.Consume(input)
+		if err != nil {
+			parsingState.AddErrorMessage(fmt.Sprintf("Error parsing argument: %s", err))
+		} else if len(remaining) >= len(input) {
+			parsingState.AddErrorMessage(fmt.Sprintf("Missing value for argument %q.", name))
+		} else {
+			parsingState.ParsedArguments.AddArgument(&arg)
+			if short := arg.GetShortName(); short != "" {
+				provided[short] = arg
+			}
+			if long := arg.GetLongName(); long != "" {
+				provided[long] = arg
+			}
+		}
+		consumed := len(input) - len(remaining)
+		if attached {
+			consumed--
+		}
+		if attachedWithTail {
+			// Keep any edits a custom consumer made to the raw tail.
+			otherArguments = input[1:]
+		}
+		otherArguments = otherArguments[max(1, consumed):]
+	}
+
+	return nil
+}
+
+func (ap *ArgumentsParser) validateOptions(parsingState *ParsingState, provided map[string]arguments.Argument) {
+
+	isPresent := func(arg arguments.Argument) bool {
+		return (provided[arg.GetShortName()] != nil || provided[arg.GetLongName()] != nil) && arg.IsPresent()
+	}
+
+	// Check if all required arguments have been parsed
+	requiredArgumentsMissing := []string{}
+	for _, arg := range ap.requiredArguments {
+		if !isPresent(arg) {
+			requiredArgumentsMissing = append(requiredArgumentsMissing, optionName(arg))
+		}
+	}
+	if len(requiredArgumentsMissing) != 0 {
+		if len(requiredArgumentsMissing) == 1 {
+			parsingState.AddErrorMessage(fmt.Sprintf("Missing required argument \"%s\"", requiredArgumentsMissing[0]))
+		} else {
+			parsingState.AddErrorMessage(fmt.Sprintf("Missing required arguments \"%s\"", strings.Join(requiredArgumentsMissing, "\", \"")))
+		}
+	}
+
+	// Check if all required arguments in groups have been parsed, in a stable order so that
+	// the resulting error messages are always reported in the same sequence
+	for _, groupName := range ap.sortedGroupNames() {
+		group := ap.Groups[groupName]
+		argumentsPresent := []string{}
+		argumentsMissing := []string{}
+		for _, arg := range group.Arguments {
+			if isPresent(arg) {
+				argumentsPresent = append(argumentsPresent, optionName(arg))
+			} else {
+				argumentsMissing = append(argumentsMissing, optionName(arg))
+			}
+		}
+
+		if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_REQUIRED_MUTUALLY_EXCLUSIVE {
+			// One needs to be set, and one only
+			if len(argumentsPresent) == 0 {
+				if len(argumentsMissing) == 1 {
+					parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("the argument \"%s\" needs to be set.", argumentsMissing[0])))
+				} else if len(argumentsMissing) > 1 {
+					parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("at least one of the arguments \"%s\" needs to be set.", strings.Join(argumentsMissing, "\", \""))))
+				}
+			} else if len(argumentsPresent) > 1 {
+				parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("arguments \"%s\" cannot be set together.", strings.Join(argumentsPresent, "\", \""))))
+			}
+		} else if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_NOT_REQUIRED_MUTUALLY_EXCLUSIVE {
+			// None can be set but if one is set then only one has to be set
+			if len(argumentsPresent) > 1 {
+				parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("arguments \"%s\" cannot be set together.", strings.Join(argumentsPresent, "\", \""))))
+			}
+		} else if group.Type == argumentgroup.ARGUMENT_GROUP_TYPE_DEPENDENT {
+			// If one is set, all need to be set
+			if len(argumentsMissing) != 0 {
+				if len(argumentsPresent) > 1 {
+					parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("when arguments \"%s\" are set, \"%s\" need to be set too.", strings.Join(argumentsPresent, "\", \""), strings.Join(argumentsMissing, "\", \""))))
+				} else if len(argumentsPresent) == 1 {
+					parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, fmt.Sprintf("when argument \"%s\" is set, \"%s\" need to be set too.", argumentsPresent[0], strings.Join(argumentsMissing, "\", \""))))
+				}
+			}
+		}
 	}
 }
 
-func (ap *ArgumentsParser) exitWithParseErrors(index int, parsingState *ParsingState) {
-	ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
+func (ap *ArgumentsParser) savePresence(provided map[string]arguments.Argument) {
+	ap.lastPresentAliases = make(map[string]bool, len(provided))
+	for alias, arg := range provided {
+		if arg.IsPresent() {
+			ap.lastPresentAliases[alias] = true
+		}
+	}
+}
+
+func (ap *ArgumentsParser) exitWithParseErrors(path []string, parsingState *ParsingState) {
+	ap.usageFrom(path, parsingState, ap.Options.ShowBannerOnRun)
 	for _, errmsg := range parsingState.ErrorMessages {
 		fmt.Printf("[!] %s\n", errmsg)
 	}
