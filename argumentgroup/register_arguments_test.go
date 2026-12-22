@@ -76,3 +76,16 @@ func TestRejectBuiltInHelpAliases(t *testing.T) {
 		}
 	}
 }
+
+func TestRejectUnusableOptionAliases(t *testing.T) {
+	var value string
+	for _, aliases := range [][2]string{{"", ""}, {"", "name=literal"}, {"n=literal", "name"}} {
+		group := &ArgumentGroup{}
+		if err := group.NewStringArgument(&value, aliases[0], aliases[1], "", false, ""); err == nil {
+			t.Fatalf("accepted unusable aliases %q", aliases)
+		}
+		if len(group.Arguments) != 0 {
+			t.Fatalf("registered invalid option %q", aliases)
+		}
+	}
+}
