@@ -72,3 +72,15 @@ func (pa *ParsedArguments) AddPositionalArgument(argument *positionals.Positiona
 	name := (*argument).GetName()
 	pa.PositionalArguments[name] = argument
 }
+
+func (pa ParsedArguments) has(arg arguments.Argument) bool {
+	return pa.hasAlias(arg.GetLongName()) || pa.hasAlias(arg.GetShortName())
+}
+
+func (pa ParsedArguments) hasAlias(alias string) bool {
+	arg := pa.LongNameToArgument[alias]
+	if arg == nil {
+		arg = pa.ShortNameToArgument[alias]
+	}
+	return arg != nil && (*arg).IsPresent()
+}

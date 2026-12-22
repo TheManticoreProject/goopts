@@ -69,6 +69,7 @@ func (arg BoolArgument) GetDefaultValue() any {
 
 // ResetDefaultValue resets the value of the argument to the default value.
 func (arg *BoolArgument) ResetDefaultValue() {
+	arg.Present = false
 	*(arg.Value) = arg.DefaultValue
 }
 

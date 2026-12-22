@@ -74,6 +74,7 @@ func (arg TcpPortArgument) GetDefaultValue() any {
 
 // ResetDefaultValue resets the value of the argument to the default value.
 func (arg *TcpPortArgument) ResetDefaultValue() {
+	arg.Present = false
 	*(arg.Value) = arg.DefaultValue
 }
 

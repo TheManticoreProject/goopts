@@ -71,6 +71,7 @@ func (arg *MapOfHttpHeadersArgument) SetValue(value any) {
 
 // ResetDefaultValue resets the value of the argument to the default value.
 func (arg *MapOfHttpHeadersArgument) ResetDefaultValue() {
+	arg.Present = false
 	reset := make(map[string]string, len(arg.DefaultValue))
 	for key, value := range arg.DefaultValue {
 		reset[key] = value
