@@ -1,9 +1,11 @@
 package parser
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/TheManticoreProject/goopts/argumentgroup"
@@ -237,7 +239,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 		// Positional arguments precede the first flag.
 		firstFlag := len(rawArguments)
 		for k, arg := range rawArguments {
-			if strings.HasPrefix(arg, "-") {
+			if strings.HasPrefix(arg, "-") && !ap.isNegativeIntPositional(k, arg) {
 				firstFlag = k
 				break
 			}
@@ -415,6 +417,19 @@ func (ap *ArgumentsParser) exitWithParseErrors(index int, parsingState *ParsingS
 		fmt.Printf("[!] %s\n", errmsg)
 	}
 	os.Exit(1)
+}
+
+func (ap *ArgumentsParser) isNegativeIntPositional(index int, token string) bool {
+	if index >= len(ap.PositionalArguments) || ap.shortNameToArgument[token] != nil {
+		return false
+	}
+	switch ap.PositionalArguments[index].(type) {
+	case positionals.IntPositionalArgument, *positionals.IntPositionalArgument:
+		_, err := strconv.Atoi(token)
+		return err == nil || errors.Is(err, strconv.ErrRange)
+	default:
+		return false
+	}
 }
 
 func isBuiltInArgument(arg arguments.Argument) bool {

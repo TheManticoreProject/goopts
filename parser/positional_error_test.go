@@ -41,3 +41,19 @@ func TestPositionalIntInvalidValueReportsError(t *testing.T) {
 		t.Fatalf("expected exit code 1 from a positional parse error, got %d", exitErr.ExitCode())
 	}
 }
+
+func TestNegativeIntPositional(t *testing.T) {
+	ap := NewParser("")
+	var count int
+	var verbose bool
+	if err := ap.NewIntPositionalArgument(&count, "count", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := ap.NewBoolArgument(&verbose, "v", "verbose", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "-3", "-v"}})
+	if count != -3 || !verbose {
+		t.Fatalf("got count %d and verbose %t", count, verbose)
+	}
+}
