@@ -1,6 +1,9 @@
 package positionals
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // BoolPositionalArgument represents a positional command-line argument that expects a boolean value.
 // This struct is used to define and handle a boolean input parameter, including its name, help message,
@@ -100,6 +103,7 @@ func (arg BoolPositionalArgument) Consume(arguments []string) ([]string, error) 
 			*arg.Value = false
 			return arguments[sizeToConsume:], nil
 		}
+		return arguments, fmt.Errorf("invalid boolean value %q: expected true or false", arguments[0])
 	}
 
 	return arguments, nil
