@@ -36,7 +36,7 @@ package main
 import (
     ...
 
-	"github.com/p0dalirius/goopts/parser"
+	"github.com/TheManticoreProject/goopts/parser"
 )
 
 var (

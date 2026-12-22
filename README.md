@@ -61,7 +61,7 @@ Here is an example code to illustrate a few of the features of [goopts](https://
 import (
 	"fmt"
 
-	"github.com/p0dalirius/goopts/parser"
+	"github.com/TheManticoreProject/goopts/parser"
 )
 
 var (

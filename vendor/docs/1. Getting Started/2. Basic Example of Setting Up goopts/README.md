@@ -9,7 +9,7 @@ First, ensure that you have the `goopts` library installed. Then, import it into
 ```go
 import (
     "fmt"
-    "github.com/p0dalirius/goopts/parser"
+    "github.com/TheManticoreProject/goopts/parser"
 )
 ```
 

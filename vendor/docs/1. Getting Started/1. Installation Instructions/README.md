@@ -13,7 +13,7 @@ Make sure you have the following installed on your system:
 The easiest way to install `goopts` is by using the `go get` command. Run the following command in your terminal:
 
 ```bash
-go get github.com/p0dalirius/goopts
+go get github.com/TheManticoreProject/goopts
 ```
 
 This will download and install the `goopts` library, making it available for import in your Go projects.
@@ -24,7 +24,7 @@ After installation, you can import `goopts` in your Go project as follows:
 
 ```go
 import (
-    "github.com/p0dalirius/goopts/parser"
+    "github.com/TheManticoreProject/goopts/parser"
 )
 ```
 
@@ -35,7 +35,7 @@ If you prefer to clone the repository and install the library from source, follo
 1. Clone the repository:
 
     ```bash
-    git clone https://github.com/p0dalirius/goopts.git
+    git clone https://github.com/TheManticoreProject/goopts.git
     ```
 
 2. Navigate to the cloned directory:
@@ -61,7 +61,7 @@ package main
 
 import (
     "fmt"
-    "github.com/p0dalirius/goopts/parser"
+    "github.com/TheManticoreProject/goopts/parser"
 )
 
 func main() {
@@ -86,7 +86,7 @@ Successfully installed goopts!
 To update `goopts` to the latest version, run:
 
 ```bash
-go get -u github.com/p0dalirius/goopts
+go get -u github.com/TheManticoreProject/goopts
 ```
 
 This command will fetch the latest version of the library and update your project.
