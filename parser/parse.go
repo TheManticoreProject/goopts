@@ -304,6 +304,8 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 			remaining, err := arg.Consume(input)
 			if err != nil {
 				parsingState.AddErrorMessage(fmt.Sprintf("Error parsing argument: %s", err))
+			} else if len(remaining) >= len(input) {
+				parsingState.AddErrorMessage(fmt.Sprintf("Missing value for argument %q.", name))
 			} else {
 				parsingState.ParsedArguments.AddArgument(&arg)
 			}
