@@ -114,6 +114,21 @@ func (arg *IntRangeArgument) Init(value *int, shortName, longName string, defaul
 	arg.RangeStop = rangeStop
 }
 
+// ValidateConfiguration checks the range and the default set for this option.
+func (arg *IntRangeArgument) ValidateConfiguration() error {
+	if arg.RangeStart > arg.RangeStop {
+		return fmt.Errorf("minimum %d exceeds maximum %d", arg.RangeStart, arg.RangeStop)
+	}
+	if !arg.inRange(arg.DefaultValue) {
+		return fmt.Errorf("integer default %d is not in range [%d, %d]", arg.DefaultValue, arg.RangeStart, arg.RangeStop)
+	}
+	return nil
+}
+
+func (arg *IntRangeArgument) inRange(value int) bool {
+	return arg.RangeStart <= value && value <= arg.RangeStop
+}
+
 // Consume processes the command-line arguments and sets the value of the IntRangeArgument.
 //
 // The function iterates through the provided arguments and checks if any of them match the short or long name of the IntRangeArgument.
@@ -135,7 +150,7 @@ func (arg *IntRangeArgument) Consume(arguments []string) ([]string, error) {
 				// Return the original arguments if parsing fails
 				return arguments, fmt.Errorf("%s %s: could not parse integer: %s", arguments[0], arguments[1], err)
 			}
-			if arg.RangeStart > int(value) || int(value) > arg.RangeStop {
+			if !arg.inRange(value) {
 				// The integer value is out of range
 				return arguments, fmt.Errorf("%s %s: integer %d is not in range [%d, %d]", arguments[0], arguments[1], value, arg.RangeStart, arg.RangeStop)
 			}

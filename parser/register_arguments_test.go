@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"github.com/TheManticoreProject/goopts/arguments"
 	"os"
 	"testing"
 
@@ -153,4 +154,46 @@ func TestCrossGroupOptionCollision(t *testing.T) {
 		t.Fatal(err)
 	}
 	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "--label", "blue"}})
+}
+
+func TestBoundedOptionsRejectInvalidConfiguration(t *testing.T) {
+	ap := NewParser("")
+	group, err := ap.NewArgumentGroup("Options")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var value int
+	for _, err := range []error{
+		ap.NewTcpPortArgument(&value, "", "port", 65536, false, ""),
+		group.NewIntRangeArgument(&value, "", "depth", 0, 1, 10, false, ""),
+		group.NewIntRangeArgument(&value, "", "depth", 5, 10, 1, true, ""),
+	} {
+		if err == nil {
+			t.Fatal("invalid configuration registered")
+		}
+	}
+	if err := group.NewIntRangeArgument(&value, "", "depth", 1, 1, 10, false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo"}})
+	if value != 1 {
+		t.Fatalf("got default %d, want minimum 1", value)
+	}
+}
+
+func TestBoundedOptionRechecksMutatedConfiguration(t *testing.T) {
+	const name = "TestBoundedOptionRechecksMutatedConfiguration"
+	if os.Getenv("GOOPTS_TEST_PARSE_ERROR") != name {
+		expectParseError(t, name, `Invalid configuration for option "--port": TCP port default -1 is outside range 0-65535`)
+		return
+	}
+	ap := NewParser("")
+	var value int
+	arg := &arguments.TcpPortArgument{}
+	arg.Init(&value, "", "port", 80, false, "")
+	if err := ap.Register(arg); err != nil {
+		t.Fatal(err)
+	}
+	arg.DefaultValue = -1
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo"}})
 }

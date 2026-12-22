@@ -120,6 +120,11 @@ func (ap *ArgumentsParser) populateMaps(parsingState *ParsingState) {
 			parsingState.AddErrorMessage(formatGroupErrorMessage(group.Name, "required mutually exclusive group has no options."))
 		}
 		for _, arg := range group.Arguments {
+			if configurable, ok := arg.(interface{ ValidateConfiguration() error }); ok {
+				if err := configurable.ValidateConfiguration(); err != nil {
+					parsingState.AddErrorMessage(fmt.Sprintf("Invalid configuration for option %q: %s", optionName(arg), err))
+				}
+			}
 			if ap.SubParsers.active() {
 				for _, alias := range []string{arg.GetShortName(), arg.GetLongName()} {
 					if alias != "" {
