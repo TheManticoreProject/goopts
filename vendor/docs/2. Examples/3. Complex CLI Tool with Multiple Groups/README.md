@@ -17,8 +17,8 @@ This example demonstrates how to create a more advanced command-line application
   - `-m`, `--m (string)`: Help message for M (required in the required mutually exclusive group).
   - `-n`, `--n (string)`: Help message for N (not required in the not-required mutually exclusive group).
   - `-o`, `--o (string)`: Help message for O (not required in the not-required mutually exclusive group).
-  - `-p`, `--p (string)`: Help message for P (required in the dependent argument group).
-  - `-q`, `--q (string)`: Help message for Q (required in the dependent argument group).
+  - `-p`, `--p (string)`: Help message for P (required when the other dependent option is supplied).
+  - `-q`, `--q (string)`: Help message for Q (required when the other dependent option is supplied).
 
 - **Integer Arguments**:
   - `-e`, `--e (int)`: Help message for E.
@@ -39,7 +39,7 @@ This example demonstrates how to create a more advanced command-line application
 Compile and run the example program using the following commands:
 
 ```bash
-go build -o poc
+go build -o poc main.go
 ./poc "a" 17 -c valueC -l valueL
 ```
 
@@ -80,7 +80,7 @@ go build -o poc
         c: valueC
         d: []
         e: 0
-        f: 0
+        f: 5
         g: []
         i: map[]
         j: false
@@ -133,13 +133,13 @@ func parseArgs() {
 	ap.NewIntPositionalArgument(&b, "b", "Help message for B.")
 
 	ap.NewStringArgument(&c, "-c", "--c", "", true, "Help message for C.")
-	ap.NewListOfStringsArgument(&d, "-d", "--d", []string{}, true, "Help message for D.")
-	ap.NewIntArgument(&e, "-e", "--e", 0, true, "Help message for E.")
-	ap.NewIntRangeArgument(&f, "-f", "--f", 5, 1, 10, true, "Help message for F.")
-	ap.NewListOfIntsArgument(&g, "-g", "--g", []int{}, true, "Help message for G.")
-	ap.NewMapOfHttpHeadersArgument(&i, "-i", "--i", map[string]string{}, true, "Help message for I.")
+	ap.NewListOfStringsArgument(&d, "-d", "--d", []string{}, false, "Help message for D.")
+	ap.NewIntArgument(&e, "-e", "--e", 0, false, "Help message for E.")
+	ap.NewIntRangeArgument(&f, "-f", "--f", 5, 1, 10, false, "Help message for F.")
+	ap.NewListOfIntsArgument(&g, "-g", "--g", []int{}, false, "Help message for G.")
+	ap.NewMapOfHttpHeadersArgument(&i, "-i", "--i", map[string]string{}, false, "Help message for I.")
 	ap.NewBoolArgument(&j, "-j", "--j", false, "Help message for J.")
-	ap.NewTcpPortArgument(&k, "-k", "--k", 0, true, "Help message for K.");
+	ap.NewTcpPortArgument(&k, "-k", "--k", 0, false, "Help message for K.");
 
 	// Define an argument group for required mutually exclusive arguments
 	group_rmeag, err := ap.NewRequiredMutuallyExclusiveArgumentGroup("1. RequiredMutuallyExclusiveArgumentGroup")
@@ -155,8 +155,8 @@ func parseArgs() {
 	if err != nil {
 		fmt.Printf("[error] Error creating ArgumentGroup: %s\n", err)
 	} else {
-		group_nrmeag.NewStringArgument(&n, "-n", "--n", "", true, "Help message for N.")
-		group_nrmeag.NewStringArgument(&o, "-o", "--o", "", true, "Help message for O.")
+		group_nrmeag.NewStringArgument(&n, "-n", "--n", "", false, "Help message for N.")
+		group_nrmeag.NewStringArgument(&o, "-o", "--o", "", false, "Help message for O.")
 	}
 
 	// Define an argument group for dependent arguments
@@ -164,8 +164,8 @@ func parseArgs() {
 	if err != nil {
 		fmt.Printf("[error] Error creating ArgumentGroup: %s\n", err)
 	} else {
-		group_dag.NewStringArgument(&p, "-p", "--p", "", true, "Help message for P.")
-		group_dag.NewStringArgument(&q, "-q", "--q", "", true, "Help message for Q.")
+		group_dag.NewStringArgument(&p, "-p", "--p", "", false, "Help message for P.")
+		group_dag.NewStringArgument(&q, "-q", "--q", "", false, "Help message for Q.")
 	}
 
 	// Parse the flags
