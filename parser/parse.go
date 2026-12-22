@@ -198,7 +198,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 	}
 
 	// Handle subparsers if enabled
-	if ap.SubParsers.Enabled && len(ap.SubParsers.Parsers) != 0 {
+	if ap.SubParsers.active() {
 		if index < len(parsingState.RawArguments) {
 			subparserName := parsingState.RawArguments[index]
 			if subparserName == "-h" || subparserName == "--help" {

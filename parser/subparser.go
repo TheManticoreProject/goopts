@@ -22,6 +22,10 @@ type SubParsers struct {
 	Parsers map[string]*ArgumentsParser
 }
 
+func (sp *SubParsers) active() bool {
+	return sp.Enabled && len(sp.Parsers) != 0
+}
+
 // resolve returns the subparser matching name, along with the name it was registered with.
 //
 // An exact match always wins. When matching is case-insensitive and no exact match exists, the

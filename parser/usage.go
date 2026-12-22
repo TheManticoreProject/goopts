@@ -56,7 +56,7 @@ func (ap *ArgumentsParser) UsageFrom(index int, parsingState *ParsingState) {
 	}
 
 	// Add subparsers
-	if ap.SubParsers.Enabled {
+	if ap.SubParsers.active() {
 		names := []string{}
 		for name := range ap.SubParsers.Parsers {
 			names = append(names, name)
