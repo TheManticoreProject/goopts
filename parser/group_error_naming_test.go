@@ -142,3 +142,16 @@ func TestShortOnlyOptionsInDiagnostics(t *testing.T) {
 	}
 	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo"}})
 }
+
+func TestEmptyRequiredExclusiveGroupIsRejected(t *testing.T) {
+	const name = "TestEmptyRequiredExclusiveGroupIsRejected"
+	if os.Getenv("GOOPTS_TEST_PARSE_ERROR") != name {
+		expectParseError(t, name, "Source: required mutually exclusive group has no options.")
+		return
+	}
+	ap := NewParser("")
+	if _, err := ap.NewRequiredMutuallyExclusiveArgumentGroup("Source"); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo"}})
+}
