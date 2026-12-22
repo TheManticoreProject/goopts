@@ -269,6 +269,7 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 		for k := 0; k < len(otherArguments); k++ {
 			token := otherArguments[k]
 			if !strings.HasPrefix(token, "-") {
+				parsingState.AddErrorMessage(fmt.Sprintf("Unexpected argument %q.", token))
 				continue
 			}
 

@@ -19,8 +19,8 @@ func TestStringOptionValuesAreOpaque(t *testing.T) {
 	}{
 		{name: "attached_help", args: []string{"--password=--help"}, password: "--help"},
 		{name: "separate_help", args: []string{"-p", "-h"}, password: "-h"},
-		{name: "attached_long_flag", args: []string{"--password=--domain", "other"}, password: "--domain"},
-		{name: "separate_short_flag", args: []string{"--password", "-d", "other"}, password: "-d"},
+		{name: "attached_long_flag", args: []string{"--password=--domain"}, password: "--domain"},
+		{name: "separate_short_flag", args: []string{"--password", "-d"}, password: "-d"},
 		{name: "attached_equals", args: []string{"-p=--domain=other=more"}, password: "--domain=other=more"},
 		{name: "separate_equals", args: []string{"--password", "--domain=other=more"}, password: "--domain=other=more"},
 		{name: "empty_value", args: []string{"--password="}},

@@ -31,3 +31,18 @@ func TestMissingOptionValue(t *testing.T) {
 	ap.ParsingState.SetRawArguments([]string{"demo", "--label"})
 	ap.ParseFrom(1, &ap.ParsingState)
 }
+
+func TestUnclaimedOptionOperand(t *testing.T) {
+	const name = "TestUnclaimedOptionOperand"
+	if os.Getenv("GOOPTS_TEST_PARSE_ERROR") != name {
+		expectParseError(t, name, `Unexpected argument "extra".`)
+		return
+	}
+	ap := NewParser("")
+	var verbose bool
+	if err := ap.NewBoolArgument(&verbose, "-v", "--verbose", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParsingState.SetRawArguments([]string{"demo", "--verbose", "extra"})
+	ap.ParseFrom(1, &ap.ParsingState)
+}
