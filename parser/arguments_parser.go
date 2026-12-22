@@ -21,6 +21,8 @@ type ArgumentsParser struct {
 	// ParsingState holds the state of the parsing process.
 	ParsingState ParsingState
 
+	lastPresentAliases map[string]bool
+
 	// PositionalArguments is a slice of pointers to positional arguments
 	// that the parser will manage.
 	PositionalArguments []positionals.PositionalArgument

@@ -24,29 +24,9 @@ func NewParser(banner string) *ArgumentsParser {
 // Returns:
 // - bool: true if the argument is present; false otherwise.
 //
-// The function first verifies that the argument name has a valid length and starts
-// with a dash. It then checks if the argument is in the `longNameToArgument` map
-// for long arguments or `shortNameToArgument` map for short arguments, returning
-// true if found and false if not.
+// The result comes from the most recent invocation that parsed through ap.
 func (ap *ArgumentsParser) ArgumentIsPresent(argumentName string) bool {
-	if len(argumentName) < 2 || argumentName[0] != '-' {
-		return false
-	}
-
-	if argumentName[1] == '-' {
-		// Long argument flag (e.g., --example)
-		if argument, exists := ap.ParsingState.ParsedArguments.LongNameToArgument[argumentName]; exists {
-			return (*argument).IsPresent()
-		}
-	} else {
-		// Short argument flag (e.g., -e)
-		if argument, exists := ap.ParsingState.ParsedArguments.ShortNameToArgument[argumentName]; exists {
-			return (*argument).IsPresent()
-		}
-	}
-
-	// Argument not found
-	return false
+	return ap.lastPresentAliases[argumentName]
 }
 
 // Get retrieves the value of the argument specified by its short or long name.

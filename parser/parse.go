@@ -183,6 +183,9 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 
 func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 	ap.populateMaps(parsingState)
+	defer func() {
+		ap.lastPresentAliases = parsingState.ParsedArguments.presentAliases()
+	}()
 	if len(parsingState.ErrorMessages) != 0 {
 		ap.exitWithParseErrors(index, parsingState)
 	}

@@ -84,3 +84,15 @@ func (pa ParsedArguments) hasAlias(alias string) bool {
 	}
 	return arg != nil && (*arg).IsPresent()
 }
+
+func (pa ParsedArguments) presentAliases() map[string]bool {
+	present := make(map[string]bool)
+	for _, aliases := range []map[string]*arguments.Argument{pa.ShortNameToArgument, pa.LongNameToArgument} {
+		for name, arg := range aliases {
+			if arg != nil && (*arg).IsPresent() {
+				present[name] = true
+			}
+		}
+	}
+	return present
+}
