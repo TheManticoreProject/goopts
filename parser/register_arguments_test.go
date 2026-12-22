@@ -117,3 +117,18 @@ func TestDuplicateLongAliasDoesNotReserveShortAlias(t *testing.T) {
 		})
 	}
 }
+
+func TestRegisterDefaultOptionAfterEmptyParse(t *testing.T) {
+	ap := NewParser("")
+	ap.ParsingState.SetRawArguments([]string{"demo"})
+	ap.ParseFrom(1, &ap.ParsingState)
+	var label string
+	if err := ap.NewStringArgument(&label, "l", "label", "", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParsingState.SetRawArguments([]string{"demo", "--label", "blue"})
+	ap.ParseFrom(1, &ap.ParsingState)
+	if label != "blue" {
+		t.Fatalf("got %q, want blue", label)
+	}
+}
