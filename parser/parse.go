@@ -188,13 +188,12 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 	defer func() {
 		ap.lastPresentAliases = parsingState.ParsedArguments.presentAliases()
 	}()
+	// Print the banner if it is set and the option is enabled.
+	if ap.Options.ShowBannerOnRun && ap.Banner != "" {
+		fmt.Printf("%s\n\n", ap.Banner)
+	}
 	if len(parsingState.ErrorMessages) != 0 {
 		ap.exitWithParseErrors(index, parsingState)
-	}
-
-	// Print the banner if it is set and the option is enabled
-	if len(ap.Banner) != 0 && ap.Options.ShowBannerOnRun {
-		fmt.Printf("%s\n\n", ap.Banner)
 	}
 
 	// Handle subparsers if enabled
@@ -202,7 +201,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 		if index < len(parsingState.RawArguments) {
 			subparserName := parsingState.RawArguments[index]
 			if subparserName == "-h" || subparserName == "--help" {
-				ap.UsageFrom(index, parsingState)
+				ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
 				os.Exit(0)
 			}
 			if registeredName, asp, exists := ap.SubParsers.resolve(subparserName); exists {
@@ -220,7 +219,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 				parsingState.AddErrorMessage(fmt.Sprintf("No subparser with name \"%s\" was found.", subparserName))
 			}
 		} else {
-			ap.UsageFrom(index, parsingState)
+			ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
 			os.Exit(1)
 		}
 	} else {
@@ -296,7 +295,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 
 			name, value, attached := strings.Cut(token, "=")
 			if name == "-h" || name == "--help" {
-				ap.UsageFrom(index, parsingState)
+				ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
 				os.Exit(0)
 			}
 
@@ -412,7 +411,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 }
 
 func (ap *ArgumentsParser) exitWithParseErrors(index int, parsingState *ParsingState) {
-	ap.UsageFrom(index, parsingState)
+	ap.usageFrom(index, parsingState, ap.Options.ShowBannerOnRun)
 	for _, errmsg := range parsingState.ErrorMessages {
 		fmt.Printf("[!] %s\n", errmsg)
 	}

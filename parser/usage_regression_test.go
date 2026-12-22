@@ -60,3 +60,14 @@ func TestUsageForEmptySubparserCollection(t *testing.T) {
 	}
 	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "--help"}})
 }
+
+func TestHelpBannerWithoutRunBanner(t *testing.T) {
+	const name = "TestHelpBannerWithoutRunBanner"
+	if os.Getenv("GOOPTS_TEST_OUTPUT") != name {
+		expectOutput(t, name, "Example banner\n\nUsage: demo")
+		return
+	}
+	ap := NewParser("Example banner")
+	ap.SetOptShowBannerOnHelp(true)
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "-h"}})
+}

@@ -46,8 +46,14 @@ func programName(parsingState *ParsingState) string {
 // The function ensures that the usage information is displayed in a clear and organized manner, making it easy for users to understand
 // the available command-line arguments and their descriptions.
 func (ap *ArgumentsParser) UsageFrom(index int, parsingState *ParsingState) {
-	// Create usage string
+	ap.usageFrom(index, parsingState, false)
+}
+
+func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bannerAlreadyShown bool) {
 	usage := "Usage: " + programName(parsingState)
+	if !bannerAlreadyShown && ap.Options.ShowBannerOnHelp && ap.Banner != "" {
+		usage = ap.Banner + "\n\n" + usage
+	}
 
 	// The index and the raw arguments both come from the caller, so the subparser prefix is
 	// limited to the arguments that are actually there
