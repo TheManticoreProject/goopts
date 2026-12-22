@@ -3,7 +3,10 @@ package parser
 import (
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
+
+	"github.com/TheManticoreProject/goopts/arguments"
 )
 
 // TestAddSubParserWithoutSetupSubParsing verifies that registering a subparser on a parser that
@@ -187,5 +190,136 @@ func TestReservedHelpAliasDoesNotResolveToSubparser(t *testing.T) {
 	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "-H"}})
 	if selected != "-H" {
 		t.Fatalf("got command %q, want -H", selected)
+	}
+}
+
+func TestParentOptionsBeforeSubcommand(t *testing.T) {
+	ap := NewParser("")
+	child := ap.AddSubParser("inspect", "")
+	var parentLabel, childLabel string
+	if err := ap.NewStringArgument(&parentLabel, "l", "label", "", true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := child.NewStringArgument(&childLabel, "l", "label", "", true, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "--label=inspect", "inspect", "-l", "child"}})
+	if parentLabel != "inspect" || childLabel != "child" {
+		t.Fatalf("got parent %q and child %q", parentLabel, childLabel)
+	}
+}
+
+func TestSubcommandCannotBypassParentRequiredOption(t *testing.T) {
+	const name = "TestSubcommandCannotBypassParentRequiredOption"
+	if os.Getenv("GOOPTS_TEST_PARSE_ERROR") != name {
+		expectParseError(t, name, `Missing required argument "--label"`)
+		return
+	}
+	ap := NewParser("")
+	child := ap.AddSubParser("inspect", "")
+	var parentLabel, childLabel string
+	if err := ap.NewStringArgument(&parentLabel, "l", "label", "", true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := child.NewStringArgument(&childLabel, "l", "label", "", true, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "inspect", "--label", "child"}})
+}
+
+func TestParentOptionCannotSatisfyChildRequirement(t *testing.T) {
+	const name = "TestParentOptionCannotSatisfyChildRequirement"
+	if os.Getenv("GOOPTS_TEST_PARSE_ERROR") != name {
+		expectParseError(t, name, `Missing required argument "--label"`)
+		return
+	}
+	ap := NewParser("")
+	child := ap.AddSubParser("inspect", "")
+	var parentLabel, childLabel string
+	if err := ap.NewStringArgument(&parentLabel, "l", "label", "", true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := child.NewStringArgument(&childLabel, "l", "label", "", true, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "--label", "parent", "inspect"}})
+}
+
+func TestChildHelpOmitsParentOptionValues(t *testing.T) {
+	const name = "TestChildHelpOmitsParentOptionValues"
+	if os.Getenv("GOOPTS_TEST_OUTPUT") != name {
+		cmd := exec.Command(os.Args[0], "-test.run=^"+name+"$")
+		cmd.Env = append(os.Environ(), "GOOPTS_TEST_OUTPUT="+name)
+		out, err := cmd.CombinedOutput()
+		if err != nil || !strings.Contains(string(out), "Usage: demo inspect") || strings.Contains(string(out), "parent-value") {
+			t.Fatalf("unexpected help output: %v\n%s", err, out)
+		}
+		return
+	}
+	ap := NewParser("")
+	ap.AddSubParser("inspect", "")
+	var label string
+	if err := ap.NewStringArgument(&label, "l", "label", "", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "--label", "parent-value", "inspect", "--help"}})
+}
+
+type commandRewriteOption struct{ arguments.StringArgument }
+
+func (arg *commandRewriteOption) Consume(input []string) ([]string, error) {
+	input[2], input[3] = "inspect", "--verbose"
+	return input[2:], nil
+}
+
+func TestDispatchUsesRewrittenTailAndLocalPresence(t *testing.T) {
+	ap := NewParser("")
+	child := ap.AddSubParser("inspect", "")
+	var rewritten string
+	rewrite := &commandRewriteOption{}
+	rewrite.Init(&rewritten, "", "rewrite", "", false, "")
+	var rootDryRun, childDryRun, verbose bool
+	for _, err := range []error{
+		ap.Register(rewrite),
+		ap.NewBoolArgument(&rootDryRun, "", "dry-run", false, ""),
+		child.NewBoolArgument(&childDryRun, "", "dry-run", false, ""),
+		child.NewBoolArgument(&verbose, "", "verbose", false, ""),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "--dry-run", "--rewrite=x", "command-alias", "--verbose-alias"}})
+	if !verbose || !child.ArgumentIsPresent("--verbose") || childDryRun || child.ArgumentIsPresent("--dry-run") || !ap.ArgumentIsPresent("--dry-run") {
+		t.Fatal("dispatch did not preserve the rewritten tail or option scope")
+	}
+}
+
+func TestParentOptionCannotBeShadowedBySubcommand(t *testing.T) {
+	const name = "TestParentOptionCannotBeShadowedBySubcommand"
+	if os.Getenv("GOOPTS_TEST_PARSE_ERROR") != name {
+		expectParseError(t, name, `Option alias "--select" conflicts with a subparser name.`)
+		return
+	}
+	ap := NewParser("")
+	ap.AddSubParser("--select", "")
+	var selectMode bool
+	if err := ap.NewBoolArgument(&selectMode, "", "select", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "--select"}})
+}
+
+func TestSubparserDispatchPreservesRawArgumentsAtOffset(t *testing.T) {
+	ap := NewParser("")
+	ap.AddSubParser("inspect", "")
+	var label string
+	if err := ap.NewStringArgument(&label, "", "label", "", true, ""); err != nil {
+		t.Fatal(err)
+	}
+	state := ParsingState{RawArguments: []string{"demo", "prefix", "--label", "value", "inspect"}}
+	ap.ParseFrom(2, &state)
+	if state.RawArguments[2] != "--label" || label != "value" {
+		t.Fatalf("unexpected raw arguments or binding: %q, %q", state.RawArguments, label)
 	}
 }
