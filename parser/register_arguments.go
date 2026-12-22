@@ -1,8 +1,6 @@
 package parser
 
 import (
-	"fmt"
-
 	"github.com/TheManticoreProject/goopts/argumentgroup"
 	"github.com/TheManticoreProject/goopts/arguments"
 )
@@ -21,37 +19,10 @@ func (ap *ArgumentsParser) Register(arg arguments.Argument) error {
 		ap.Groups = make(map[string]*argumentgroup.ArgumentGroup)
 	}
 
-	// Initialize the default group with an empty string as its name if it doesn't exist
-	if _, exists := ap.Groups[""]; !exists {
-		ap.Groups[""] = &argumentgroup.ArgumentGroup{
-			ShortNameToArgument: make(map[string]arguments.Argument),
-			LongNameToArgument:  make(map[string]arguments.Argument),
-		}
+	if ap.Groups[""] == nil {
+		ap.Groups[""] = &argumentgroup.ArgumentGroup{}
 	}
-
-	defaultGroup := ap.Groups[""]
-
-	if len(arg.GetShortName()) != 0 {
-		if _, exists := defaultGroup.ShortNameToArgument[arg.GetShortName()]; exists {
-			return fmt.Errorf("argument with short name %s already exists", arg.GetShortName())
-		}
-	}
-
-	if len(arg.GetLongName()) != 0 {
-		if _, exists := defaultGroup.LongNameToArgument[arg.GetLongName()]; exists {
-			return fmt.Errorf("argument with long name %s already exists", arg.GetLongName())
-		}
-	}
-
-	if short := arg.GetShortName(); short != "" {
-		defaultGroup.ShortNameToArgument[short] = arg
-	}
-	if long := arg.GetLongName(); long != "" {
-		defaultGroup.LongNameToArgument[long] = arg
-	}
-	defaultGroup.Arguments = append(defaultGroup.Arguments, arg)
-
-	return nil
+	return ap.Groups[""].Register(arg)
 }
 
 // NewBoolArgument initializes a new BoolArgument and registers it with the ArgumentsParser.
