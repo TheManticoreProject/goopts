@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"github.com/TheManticoreProject/goopts/positionals"
 	"os"
 	"os/exec"
 	"testing"
@@ -56,4 +57,14 @@ func TestNegativeIntPositional(t *testing.T) {
 	if count != -3 || !verbose {
 		t.Fatalf("got count %d and verbose %t", count, verbose)
 	}
+}
+
+func TestOptionalPositionalMayBeOmitted(t *testing.T) {
+	ap := NewParser("")
+	var count int
+	arg := positionals.IntPositionalArgument{Value: &count, Name: "count"}
+	if err := ap.RegisterPositional(&arg); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo"}})
 }

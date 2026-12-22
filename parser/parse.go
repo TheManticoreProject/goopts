@@ -256,7 +256,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 				} else {
 					parsingState.ParsedArguments.AddPositionalArgument(&posarg)
 				}
-			} else {
+			} else if posarg.IsRequired() {
 				missingPositionalArguments = append(missingPositionalArguments, posarg.GetName())
 			}
 		}
