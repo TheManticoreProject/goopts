@@ -3,7 +3,7 @@ name: Run Unit Tests
 on:
   push:
     branches:
-      - '*'  # Run tests on every branch for every commit
+      - '**'  # Run tests on every branch for every commit
 
 jobs:
   test:
