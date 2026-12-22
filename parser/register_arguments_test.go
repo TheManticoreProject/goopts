@@ -92,3 +92,28 @@ func TestRegisterIntArgument(t *testing.T) {
 		t.Fatalf("Expected an error for duplicate short name, got none")
 	}
 }
+
+func TestDuplicateLongAliasDoesNotReserveShortAlias(t *testing.T) {
+	ap := NewParser("")
+	group, err := ap.NewArgumentGroup("options")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, register := range map[string]func(*string, string, string, string, bool, string) error{
+		"default": ap.NewStringArgument,
+		"named":   group.NewStringArgument,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var value string
+			if err := register(&value, "a", "label", "", false, ""); err != nil {
+				t.Fatal(err)
+			}
+			if err := register(&value, "b", "label", "", false, ""); err == nil {
+				t.Fatal("duplicate long alias accepted")
+			}
+			if err := register(&value, "b", "other", "", false, ""); err != nil {
+				t.Fatalf("short alias was reserved by rejected registration: %v", err)
+			}
+		})
+	}
+}

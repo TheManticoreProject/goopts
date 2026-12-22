@@ -35,16 +35,20 @@ func (ap *ArgumentsParser) Register(arg arguments.Argument) error {
 		if _, exists := defaultGroup.ShortNameToArgument[arg.GetShortName()]; exists {
 			return fmt.Errorf("argument with short name %s already exists", arg.GetShortName())
 		}
-		defaultGroup.ShortNameToArgument[arg.GetShortName()] = arg
 	}
 
 	if len(arg.GetLongName()) != 0 {
 		if _, exists := defaultGroup.LongNameToArgument[arg.GetLongName()]; exists {
 			return fmt.Errorf("argument with long name %s already exists", arg.GetLongName())
 		}
-		defaultGroup.LongNameToArgument[arg.GetLongName()] = arg
 	}
 
+	if short := arg.GetShortName(); short != "" {
+		defaultGroup.ShortNameToArgument[short] = arg
+	}
+	if long := arg.GetLongName(); long != "" {
+		defaultGroup.LongNameToArgument[long] = arg
+	}
 	defaultGroup.Arguments = append(defaultGroup.Arguments, arg)
 
 	return nil
