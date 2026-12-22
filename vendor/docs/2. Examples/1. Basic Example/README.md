@@ -58,8 +58,7 @@ package main
 
 import (
     "fmt"
-    "log"
-    
+
     "github.com/TheManticoreProject/goopts/parser"
 )
 

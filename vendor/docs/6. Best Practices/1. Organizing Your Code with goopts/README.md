@@ -34,7 +34,7 @@ For example, you can structure your code as follows:
 package main
 
 import (
-    ...
+	"fmt"
 
 	"github.com/TheManticoreProject/goopts/parser"
 )
@@ -70,8 +70,7 @@ func parseArgs() {
 func main() {
 	parseArgs()
 
-	// Core logic
-	...
+	fmt.Printf("Requesting %s with %s\n", url, method)
 }
 ```
 
