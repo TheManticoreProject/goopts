@@ -174,85 +174,28 @@ func (ap *ArgumentsParser) Usage() {
 	ap.UsageFrom(0, parsingState)
 }
 
-// generateArgumentForUsageLine generates a formatted string representing a command-line argument
-// for inclusion in the usage line of a help message.
-//
-// Parameters:
-//
-//	arg (arguments.Argument): The argument to be formatted.
-//
-// Returns:
-//
-//	(string): A string describing the argument, including its type (if applicable) and name,
-//	          enclosed in square brackets if the argument is optional.
-//
-// Behavior:
-//   - Determines the argument's type (e.g., `StringArgument`, `IntArgument`, `TcpPortArgument`, etc.)
-//     and appends an appropriate type descriptor (e.g., "<string>", "<int>", "<tcp port>").
-//   - Checks if the argument has a long or short name and uses it to build the output.
-//   - If the argument is not required, encloses the output string in square brackets.
-//   - Logs an error message if the argument type is not recognized.
+// usageOption renders a single option without its optionality markers.
+func usageOption(arg arguments.Argument) string {
+	name := optionName(arg)
+	switch arg.(type) {
+	case *arguments.StringArgument, *arguments.ListOfStringsArgument:
+		return name + " <string>"
+	case *arguments.IntArgument, *arguments.IntRangeArgument, *arguments.ListOfIntsArgument:
+		return name + " <int>"
+	case *arguments.TcpPortArgument:
+		return name + " <tcp port>"
+	case *arguments.MapOfHttpHeadersArgument:
+		return name + " <http header>"
+	default:
+		return name
+	}
+}
+
 func generateArgumentForUsageLine(arg arguments.Argument) string {
-	output := ""
-
-	shortName := arg.GetShortName()
-	longName := arg.GetLongName()
-
-	// Don't know why I need to remove the * only for this one, it should be argument.(*arguments.BoolArgument)
-	if _, ok := arg.(*arguments.BoolArgument); ok {
-		if len(longName) != 0 {
-			output = longName
-		} else if len(shortName) != 0 {
-			output = shortName
-		}
-	} else if _, ok := arg.(*arguments.StringArgument); ok {
-		if len(longName) != 0 {
-			output = fmt.Sprintf("%s <string>", longName)
-		} else if len(shortName) != 0 {
-			output = fmt.Sprintf("%s <string>", shortName)
-		}
-	} else if _, ok := arg.(*arguments.IntArgument); ok {
-		if len(longName) != 0 {
-			output = fmt.Sprintf("%s <int>", longName)
-		} else if len(shortName) != 0 {
-			output = fmt.Sprintf("%s <int>", shortName)
-		}
-	} else if _, ok := arg.(*arguments.IntRangeArgument); ok {
-		if len(longName) != 0 {
-			output = fmt.Sprintf("%s <int>", longName)
-		} else if len(shortName) != 0 {
-			output = fmt.Sprintf("%s <int>", shortName)
-		}
-	} else if _, ok := arg.(*arguments.TcpPortArgument); ok {
-		if len(longName) != 0 {
-			output = fmt.Sprintf("%s <tcp port>", longName)
-		} else if len(shortName) != 0 {
-			output = fmt.Sprintf("%s <tcp port>", shortName)
-		}
-	} else if _, ok := arg.(*arguments.MapOfHttpHeadersArgument); ok {
-		if len(longName) != 0 {
-			output = fmt.Sprintf("%s <http header>", longName)
-		} else if len(shortName) != 0 {
-			output = fmt.Sprintf("%s <http header>", shortName)
-		}
-	} else if _, ok := arg.(*arguments.ListOfIntsArgument); ok {
-		if len(longName) != 0 {
-			output = fmt.Sprintf("%s <int>", longName)
-		} else if len(shortName) != 0 {
-			output = fmt.Sprintf("%s <int>", shortName)
-		}
-	} else if _, ok := arg.(*arguments.ListOfStringsArgument); ok {
-		if len(longName) != 0 {
-			output = fmt.Sprintf("%s <string>", longName)
-		} else if len(shortName) != 0 {
-			output = fmt.Sprintf("%s <string>", shortName)
-		}
-	}
-
+	output := usageOption(arg)
 	if !arg.IsRequired() {
-		output = fmt.Sprintf("[%s]", output)
+		return "[" + output + "]"
 	}
-
 	return output
 }
 
