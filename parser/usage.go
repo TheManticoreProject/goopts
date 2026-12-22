@@ -66,7 +66,9 @@ func (ap *ArgumentsParser) usageFrom(index int, parsingState *ParsingState, bann
 	if ap.SubParsers.active() {
 		names := []string{}
 		for name := range ap.SubParsers.Parsers {
-			names = append(names, name)
+			if !isHelpAlias(name) {
+				names = append(names, name)
+			}
 		}
 		sort.Strings(names)
 		usage += " <" + strings.Join(names, "|") + ">"

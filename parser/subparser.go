@@ -22,6 +22,10 @@ type SubParsers struct {
 	Parsers map[string]*ArgumentsParser
 }
 
+func isHelpAlias(name string) bool {
+	return name == "-h" || name == "--help"
+}
+
 func (sp *SubParsers) active() bool {
 	return sp.Enabled && len(sp.Parsers) != 0
 }
@@ -33,6 +37,9 @@ func (sp *SubParsers) active() bool {
 // can differ only by case, so the candidates are sorted and the first one is returned to make the
 // dispatch deterministic instead of following map iteration order.
 func (sp *SubParsers) resolve(name string) (string, *ArgumentsParser, bool) {
+	if isHelpAlias(name) {
+		return "", nil, false
+	}
 	if parser_ptr, exists := sp.Parsers[name]; exists {
 		return name, parser_ptr, true
 	}
@@ -43,7 +50,7 @@ func (sp *SubParsers) resolve(name string) (string, *ArgumentsParser, bool) {
 
 	candidates := []string{}
 	for registeredName := range sp.Parsers {
-		if strings.EqualFold(registeredName, name) {
+		if !isHelpAlias(registeredName) && strings.EqualFold(registeredName, name) {
 			candidates = append(candidates, registeredName)
 		}
 	}
@@ -62,6 +69,7 @@ func (sp *SubParsers) resolve(name string) (string, *ArgumentsParser, bool) {
 // is: names are compared when they are looked up, not rewritten when they are registered, so the
 // name stays available for the usage output and for the value SetupSubParsing binds.
 //
+// The reserved help aliases -h and --help return nil.
 // Registering a duplicate name returns the existing parser and keeps its configuration.
 // The new parser inherits the case sensitivity of the parser it is registered on, and can override
 // it with SetSubparserNameCaseSensitive.
@@ -71,6 +79,9 @@ func (sp *SubParsers) resolve(name string) (string, *ArgumentsParser, bool) {
 // another one. SetupSubParsing is still what binds a pointer to receive the selected subparser
 // name; without it the name is matched and dispatched but not stored anywhere.
 func (sp *SubParsers) AddSubParser(name, banner string) *ArgumentsParser {
+	if isHelpAlias(name) {
+		return nil
+	}
 	if parser := sp.Parsers[name]; parser != nil {
 		sp.Enabled = true
 		return parser
