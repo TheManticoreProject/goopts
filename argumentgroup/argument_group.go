@@ -62,27 +62,30 @@ type ArgumentGroup struct {
 // ShortNameToArgument and LongNameToArgument maps. If not, it adds the argument to these maps
 // and appends it to the Arguments slice.
 func (ag *ArgumentGroup) Register(arg arguments.Argument) error {
-	if ag.ShortNameToArgument == nil {
-		ag.ShortNameToArgument = make(map[string]arguments.Argument)
-	}
-	if ag.LongNameToArgument == nil {
-		ag.LongNameToArgument = make(map[string]arguments.Argument)
-	}
-
 	if len(arg.GetShortName()) != 0 {
 		if _, exists := ag.ShortNameToArgument[arg.GetShortName()]; exists {
 			return fmt.Errorf("argument with short name %s already exists", arg.GetShortName())
 		}
-		ag.ShortNameToArgument[arg.GetShortName()] = arg
 	}
 
 	if len(arg.GetLongName()) != 0 {
 		if _, exists := ag.LongNameToArgument[arg.GetLongName()]; exists {
 			return fmt.Errorf("argument with long name %s already exists", arg.GetLongName())
 		}
-		ag.LongNameToArgument[arg.GetLongName()] = arg
 	}
 
+	if ag.ShortNameToArgument == nil {
+		ag.ShortNameToArgument = make(map[string]arguments.Argument)
+	}
+	if ag.LongNameToArgument == nil {
+		ag.LongNameToArgument = make(map[string]arguments.Argument)
+	}
+	if short := arg.GetShortName(); short != "" {
+		ag.ShortNameToArgument[short] = arg
+	}
+	if long := arg.GetLongName(); long != "" {
+		ag.LongNameToArgument[long] = arg
+	}
 	ag.Arguments = append(ag.Arguments, arg)
 	return nil
 }
