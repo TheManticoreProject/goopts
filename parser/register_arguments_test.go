@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"os"
 	"testing"
 
 	"github.com/TheManticoreProject/goopts/argumentgroup"
@@ -131,4 +132,25 @@ func TestRegisterDefaultOptionAfterEmptyParse(t *testing.T) {
 	if label != "blue" {
 		t.Fatalf("got %q, want blue", label)
 	}
+}
+
+func TestCrossGroupOptionCollision(t *testing.T) {
+	const name = "TestCrossGroupOptionCollision"
+	if os.Getenv("GOOPTS_TEST_PARSE_ERROR") != name {
+		expectParseError(t, name, `Duplicate option alias "--label".`)
+		return
+	}
+	ap := NewParser("")
+	group, err := ap.NewArgumentGroup("named")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var one, two string
+	if err := ap.NewStringArgument(&one, "a", "label", "", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := group.NewStringArgument(&two, "b", "label", "", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "--label", "blue"}})
 }
