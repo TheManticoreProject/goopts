@@ -62,6 +62,10 @@ type ArgumentGroup struct {
 // ShortNameToArgument and LongNameToArgument maps. If not, it adds the argument to these maps
 // and appends it to the Arguments slice.
 func (ag *ArgumentGroup) Register(arg arguments.Argument) error {
+	short, long := arg.GetShortName(), arg.GetLongName()
+	if short == "-h" || short == "--help" || long == "-h" || long == "--help" {
+		return fmt.Errorf("argument alias is reserved for help")
+	}
 	if len(arg.GetShortName()) != 0 {
 		if _, exists := ag.ShortNameToArgument[arg.GetShortName()]; exists {
 			return fmt.Errorf("argument with short name %s already exists", arg.GetShortName())
