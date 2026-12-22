@@ -119,3 +119,26 @@ func TestFormatGroupErrorMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestShortOnlyOptionsInDiagnostics(t *testing.T) {
+	const name = "TestShortOnlyOptionsInDiagnostics"
+	if os.Getenv("GOOPTS_TEST_PARSE_ERROR") != name {
+		expectParseError(t, name, `Missing required argument "-l"`)
+		expectParseError(t, name, `Selectors: the argument "-v" needs to be set.`)
+		return
+	}
+	ap := NewParser("")
+	group, err := ap.NewRequiredMutuallyExclusiveArgumentGroup("Selectors")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var label string
+	var verbose bool
+	if err := ap.NewStringArgument(&label, "l", "", "", true, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := group.NewBoolArgument(&verbose, "v", "", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo"}})
+}

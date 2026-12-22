@@ -350,7 +350,7 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 		requiredArgumentsMissing := []string{}
 		for _, arg := range ap.requiredArguments {
 			if !parsingState.ParsedArguments.has(arg) {
-				requiredArgumentsMissing = append(requiredArgumentsMissing, arg.GetLongName())
+				requiredArgumentsMissing = append(requiredArgumentsMissing, optionName(arg))
 			}
 		}
 		if len(requiredArgumentsMissing) != 0 {
@@ -369,9 +369,9 @@ func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 			argumentsMissing := []string{}
 			for _, arg := range group.Arguments {
 				if parsingState.ParsedArguments.has(arg) {
-					argumentsPresent = append(argumentsPresent, arg.GetLongName())
+					argumentsPresent = append(argumentsPresent, optionName(arg))
 				} else {
-					argumentsMissing = append(argumentsMissing, arg.GetLongName())
+					argumentsMissing = append(argumentsMissing, optionName(arg))
 				}
 			}
 
@@ -429,6 +429,13 @@ func (ap *ArgumentsParser) isNegativeIntPositional(index int, token string) bool
 	default:
 		return false
 	}
+}
+
+func optionName(arg arguments.Argument) string {
+	if name := arg.GetLongName(); name != "" {
+		return name
+	}
+	return arg.GetShortName()
 }
 
 func isBuiltInArgument(arg arguments.Argument) bool {
