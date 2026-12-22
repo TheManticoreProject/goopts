@@ -44,3 +44,19 @@ func TestUsageAndTreeWithoutDefaultGroup(t *testing.T) {
 	ap.UsageFrom(1, &ParsingState{RawArguments: []string{"demo"}})
 	ap.PrintArgumentTree()
 }
+
+func TestUsageForEmptySubparserCollection(t *testing.T) {
+	const name = "TestUsageForEmptySubparserCollection"
+	if os.Getenv("GOOPTS_TEST_OUTPUT") != name {
+		expectOutput(t, name, "Usage: demo [--verbose]")
+		return
+	}
+	ap := NewParser("")
+	var selected string
+	ap.SetupSubParsing("command", &selected, false)
+	var verbose bool
+	if err := ap.NewBoolArgument(&verbose, "v", "verbose", false, ""); err != nil {
+		t.Fatal(err)
+	}
+	ap.ParseFrom(1, &ParsingState{RawArguments: []string{"demo", "--help"}})
+}
