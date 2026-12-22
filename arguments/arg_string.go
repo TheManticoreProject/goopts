@@ -75,6 +75,7 @@ func (arg StringArgument) GetDefaultValue() any {
 
 // ResetDefaultValue resets the value of the argument to the default value.
 func (arg *StringArgument) ResetDefaultValue() {
+	arg.Present = false
 	*(arg.Value) = arg.DefaultValue
 }
 

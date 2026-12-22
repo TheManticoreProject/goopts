@@ -71,6 +71,7 @@ func (arg ListOfIntsArgument) GetDefaultValue() any {
 
 // ResetDefaultValue resets the value of the argument to the default value.
 func (arg *ListOfIntsArgument) ResetDefaultValue() {
+	arg.Present = false
 	*(arg.Value) = append([]int{}, arg.DefaultValue...)
 }
 

@@ -67,6 +67,7 @@ func (arg ListOfStringsArgument) GetDefaultValue() any {
 
 // ResetDefaultValue resets the value of the argument to the default value.
 func (arg *ListOfStringsArgument) ResetDefaultValue() {
+	arg.Present = false
 	*(arg.Value) = append([]string{}, arg.DefaultValue...)
 }
 

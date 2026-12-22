@@ -177,6 +177,11 @@ func (ap *ArgumentsParser) populateMaps(parsingState *ParsingState) {
 //	If required arguments are missing, unknown flags are supplied, or extra positional arguments
 //	are found, error messages will be displayed, and the program will exit with a non-zero status.
 func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
+	parsingState.ParsedArguments = ParsedArguments{}
+	ap.parseFrom(index, parsingState)
+}
+
+func (ap *ArgumentsParser) parseFrom(index int, parsingState *ParsingState) {
 	ap.populateMaps(parsingState)
 	if len(parsingState.ErrorMessages) != 0 {
 		ap.exitWithParseErrors(index, parsingState)
@@ -204,7 +209,7 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 				if ap.SubParsers.Value != nil {
 					*(ap.SubParsers.Value) = registeredName
 				}
-				asp.ParseFrom(index+1, parsingState)
+				asp.parseFrom(index+1, parsingState)
 				return
 			} else {
 				parsingState.AddErrorMessage(fmt.Sprintf("No subparser with name \"%s\" was found.", subparserName))
@@ -340,7 +345,7 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 		// Check if all required arguments have been parsed
 		requiredArgumentsMissing := []string{}
 		for _, arg := range ap.requiredArguments {
-			if !arg.IsPresent() {
+			if !parsingState.ParsedArguments.has(arg) {
 				requiredArgumentsMissing = append(requiredArgumentsMissing, arg.GetLongName())
 			}
 		}
@@ -359,7 +364,7 @@ func (ap *ArgumentsParser) ParseFrom(index int, parsingState *ParsingState) {
 			argumentsPresent := []string{}
 			argumentsMissing := []string{}
 			for _, arg := range group.Arguments {
-				if arg.IsPresent() {
+				if parsingState.ParsedArguments.has(arg) {
 					argumentsPresent = append(argumentsPresent, arg.GetLongName())
 				} else {
 					argumentsMissing = append(argumentsMissing, arg.GetLongName())
